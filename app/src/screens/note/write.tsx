@@ -27,12 +27,13 @@ type Props = {
   onVoice: () => void;
   about: number | null;
   speak: boolean;
+  onSpeaking: () => void;
   busy: boolean;
   onClose: () => void;
   onNext: () => void;
 };
 
-export const Write = ({ text, onText, onVoice, about, speak, busy, onClose, onNext }: Props) => {
+export const Write = ({ text, onText, onVoice, about, speak, onSpeaking, busy, onClose, onNext }: Props) => {
   const theme = useTheme();
   const input = useRef<TextInputInstance>(null);
   /** What was already there when speaking started, so speech is added rather than replacing it. */
@@ -56,8 +57,13 @@ export const Write = ({ text, onText, onVoice, about, speak, busy, onClose, onNe
   };
 
   useEffect(() => {
+    if (busy) return;
     // Wait for the page to finish sliding in, or Android drops the keyboard.
-    const t = setTimeout(() => (speak ? listen() : input.current?.focus()), 350);
+    const t = setTimeout(() => {
+      if (!speak) return input.current?.focus();
+      onSpeaking();
+      listen();
+    }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

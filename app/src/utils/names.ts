@@ -9,14 +9,15 @@ const words = (s: string): string[] => plain(s).replace(/['’]s\b/g, '').match(
 
 /**
  * Romanian bends names (Ana: Anei, Radu: Radului, Mihai: Mihaiului) and German adds an s.
- * An added "a" is never an ending: Dan and Dana, Paul and Paula are different people.
+ * An added "a" is never an ending: Dan and Dana, Paul and Paula are different people. Nor is
+ * anything that makes another name: Maria and Mario, Andra and Andrei.
  */
 export const sameName = (word: string, name: string) => {
   if (word === name) return true;
   if (name.length < 3 || word.length < 3) return false;
   if (name.endsWith('a')) {
     const stem = name.slice(0, -1);
-    return ['ei', 'ii', 'iei', 'o', ...(stem.endsWith('ee') ? ['i'] : [])].some((e) => word === stem + e);
+    return word !== 'andrei' && ['ei', 'ii', 'iei', ...(stem.endsWith('ee') ? ['i'] : [])].some((e) => word === stem + e);
   }
   const stem = name.replace(/u$/, '');
   return word === `${name}s` || ['ul', 'ului', 'lui', 'ule'].some((e) => word === stem + e || word === name + e);
@@ -33,6 +34,12 @@ const nearName = (a: string, b: string) => {
   while (i < a.length && a[i] === b[i]) i++;
   const rest = (x: string, n: number) => x.slice(i + n);
   return rest(a, 1) === rest(b, 1) || rest(a, 1) === rest(b, 0) || rest(a, 0) === rest(b, 1);
+};
+
+/** One slip apart is only a guess: Daniel and Daniela sound alike and are two people, so the app asks. */
+export const surelyNamed = (name: string, p: Named) => {
+  const word = words(name)[0] ?? '';
+  return handles(p).some((h) => sameName(word, h) || (Math.min(word.length, h.length) >= 3 && sound(word) === sound(h)));
 };
 
 export const firstName = (p: Pick<Named, 'name'>) => p.name.trim().split(/\s+/)[0];
@@ -69,21 +76,30 @@ export const whoIsMeant = <T extends Named>(name: string, note: string, people: 
   return bySurname.length === 1 ? bySurname : found;
 };
 
+/** Capitalised words that can follow a first name without being part of it. */
+const NOT_SURNAMES = new Set('i monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december christmas easter'.split(' '));
+
 /**
  * Friends the note names beyond doubt, so it can be kept with them without asking.
  * Capital letters matter here, or "will" and "may" would count as friends.
  */
 export const clearlyNamed = <T extends Named>(note: string, people: T[]): T[] => {
-  const raw = note.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const raw = [...note.matchAll(/[\p{L}\p{N}]+/gu)];
   const lazy = !/\p{Lu}/u.test(note);
   const found = new Map<number, T>();
-  for (const word of new Set(raw)) {
-    if (!lazy && !/^\p{Lu}/u.test(word)) continue;
+  raw.forEach(({ 0: word, index }, i) => {
+    if (!lazy && !/^\p{Lu}/u.test(word)) return;
     const token = plain(word);
-    if (!people.some((p) => handles(p).some((h) => sameName(token, h)))) continue;
+    if (!people.some((p) => handles(p).some((h) => sameName(token, h)))) return;
     const meant = whoIsMeant(word, note, people);
-    if (meant.length === 1) found.set(meant[0].id, meant[0]);
-  }
+    if (meant.length !== 1) return;
+    // "Ana Marin" is not Ana Pop, even if she's the only Ana saved.
+    const next = raw[i + 1];
+    const surname = next && /^\p{Lu}/u.test(next[0]) && /^[ -]$/.test(note.slice(index + word.length, next.index)) ? plain(next[0]) : null;
+    const own = words(`${meant[0].name} ${meant[0].nickname ?? ''}`);
+    if (surname && own.length > 1 && !own.some((w) => sameName(surname, w)) && !NOT_SURNAMES.has(surname)) return;
+    found.set(meant[0].id, meant[0]);
+  });
   return [...found.values()];
 };
 

@@ -2,10 +2,10 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { onChange } from '@/db/client';
 import { comingUp, getSetting, setSetting } from '@/db/queries';
-import { fromDay, today } from '@/utils/dates';
+import { addDays, fromDay, today } from '@/utils/dates';
 import { planNotifications } from '@/utils/plan-notifications';
+import { afterChanges } from '@/utils/soon';
 
 const CHANNEL = 'reminders';
 
@@ -38,12 +38,14 @@ export const reschedule = async () => {
     return;
   }
   const up = comingUp(67);
+  // Once today's moment has passed, planning anything for today would lose it.
+  const gone = new Date().getHours() >= notifyHour();
   const plan = planNotifications(
     {
       reminders: up.filter((u) => u.kind === 'reminder').map((u) => ({ id: u.reminderId!, due: u.day, title: u.title, person: u.person })),
       birthdays: up.filter((u) => u.kind === 'birthday').map((u) => ({ day: u.day, age: u.age ?? null, gifts: u.gifts ?? [], person: u.person })),
     },
-    today(),
+    gone ? addDays(today(), 1) : today(),
     getSetting('notify-all') === 'yes' ? null : 2,
   );
   await Notifications.cancelAllScheduledNotificationsAsync();
@@ -60,15 +62,13 @@ export const reschedule = async () => {
 
 /** Keeps notifications in step with the database, without redoing them on every keystroke. */
 export const keepNotificationsFresh = () => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const later = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => void reschedule().catch(() => {}), 1500);
-  };
-  later();
-  const off = onChange(later);
+  // Someone may leave right after their first dated note, before being asked.
+  const ask = setTimeout(() => {
+    if (comingUp(60).length) void offerNotifications().catch(() => {});
+  }, 1500);
+  const stop = afterChanges(() => void reschedule().catch(() => {}), 1500);
   return () => {
-    clearTimeout(timer);
-    off();
+    clearTimeout(ask);
+    stop();
   };
 };

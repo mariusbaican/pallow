@@ -179,3 +179,47 @@ it('refuses files that are not a copy, and leaves everything alone when one is d
   expect(() => restoreBackup(broken)).toThrow();
   expect(q.listPeople().map((p) => p.name)).toEqual(['Ana']);
 });
+
+it('takes a waiting note off the wrong friend on undo', () => {
+  const [a, b] = ['Ana Pop', 'Ana Marin'].map((name) => q.addPerson({ name }));
+  const id = q.addNote('Ana moved', [], { waiting: true });
+  const keep = (p: number) => q.keepNote({ body: 'Ana moved', voice: false, waitingId: id }, [{ personId: p, newName: null, items: [{ kind: 'fact', field: 'home', value: 'Lisbon', date: null }] }]);
+  q.undoKeep(keep(a));
+  keep(b);
+  expect(q.getNote(id)!.people.map((p) => p.id)).toEqual([b]);
+  expect(q.factsFor(a)).toHaveLength(0);
+});
+
+it('keeps the birth year when a note only gives the day', () => {
+  const id = q.addPerson({ name: 'Ana', birthday: { month: 5, day: 19, year: 1994 } });
+  const say = (birthday: { month: number; day: number; year: null }) => q.keepNote({ body: 'x', voice: false }, [{ personId: id, newName: null, items: [{ kind: 'fact', field: 'birthday', value: 'x', date: null, birthday }] }]);
+  say({ month: 5, day: 19, year: null });
+  expect(q.getPerson(id)!.birthday!.year).toBe(1994);
+  say({ month: 6, day: 1, year: null });
+  expect(q.getPerson(id)!.birthday).toEqual({ month: 6, day: 1, year: null });
+});
+
+it('never brings back an old detail that something newer replaced', () => {
+  const id = q.addPerson({ name: 'Ana' });
+  q.addFact(id, 'job', 'Student');
+  const note = q.addNote('Vet now', [id]);
+  q.addFact(id, 'job', 'Vet', { noteId: note });
+  q.addFact(id, 'job', 'Baker');
+  q.deleteNote(note, true);
+  expect(q.factsFor(id).map((f) => f.value)).toEqual(['Baker']);
+  const last = q.addNote('Pilot, no, chef', [id]);
+  q.addFact(id, 'job', 'Pilot', { noteId: last });
+  q.addFact(id, 'job', 'Chef', { noteId: last });
+  q.deleteNote(last, true);
+  expect(q.factsFor(id).map((f) => f.value)).toEqual(['Baker']);
+});
+
+it('wakes a finished reminder that gets a new day', () => {
+  const id = q.addPerson({ name: 'Ana' });
+  const r = q.addReminder(id, 'Call', '2027-01-01');
+  q.setReminderDone(r, true);
+  q.updateReminder(r, 'Call her', '2027-01-01');
+  expect(q.openRemindersFor(id)).toHaveLength(0);
+  q.updateReminder(r, 'Call her', '2027-02-01');
+  expect(q.openRemindersFor(id)).toHaveLength(1);
+});

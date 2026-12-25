@@ -47,7 +47,7 @@ const toPerson = <T extends Row>(r: T): Person & T =>
 
 /** The latest thing noted, but never health: the list is read with other people around. */
 const LINE = `
-  (SELECT f.value FROM facts f WHERE f.person_id = p.id AND f.replaced_at IS NULL AND f.field <> 'health' ORDER BY f.updated_at DESC, f.id DESC LIMIT 1) AS line,
+  (SELECT f.value FROM facts f WHERE f.person_id = p.id AND f.replaced_at IS NULL AND f.field <> 'health' ORDER BY f.field = 'met', f.updated_at DESC, f.id DESC LIMIT 1) AS line,
   (SELECT max(n.created_at) FROM note_people np JOIN notes n ON n.id = np.note_id WHERE np.person_id = p.id) AS last_note`;
 
 export const listPeople = (sort: 'name' | 'recent' = 'name', groupId?: number | null): PersonLine[] =>
@@ -200,12 +200,25 @@ export const addNote = (body: string, peopleIds: number[], opts: { voice?: boole
 export const linkNote = (noteId: number, peopleIds: number[]) =>
   write(() => new Set(peopleIds).forEach((p) => run('INSERT OR IGNORE INTO note_people (note_id, person_id) VALUES (?, ?)', noteId, p)));
 export const updateNote = (id: number, body: string) => write(() => run('UPDATE notes SET body = ? WHERE id = ?', body.trim(), id));
+/** Removes what a note gave, and puts back what it replaced, unless something newer has replaced that since. */
+const dropFrom = (noteId: number) => {
+  let more = true;
+  while (more) {
+    more = run(
+      `UPDATE facts SET (replaced_at, replaced_by) = (SELECT f.replaced_at, f.replaced_by FROM facts f WHERE f.id = facts.replaced_by)
+       WHERE replaced_by IN (SELECT id FROM facts WHERE note_id = ?)`,
+      noteId,
+    ).changes > 0;
+  }
+  run('DELETE FROM facts WHERE note_id = ?', noteId);
+  run('DELETE FROM reminders WHERE note_id = ?', noteId);
+};
+/** A note sorted or filed later: its new words, and whether it still waits. */
+export const refileNote = (id: number, body: string, waiting: boolean) => write(() => run('UPDATE notes SET body = ?, waiting = ? WHERE id = ?', body.trim(), waiting ? 1 : 0, id));
 export const deleteNote = (id: number, alsoFacts = false) =>
   write(() => {
     if (alsoFacts) {
-      run('UPDATE facts SET replaced_at = NULL, replaced_by = NULL WHERE replaced_by IN (SELECT id FROM facts WHERE note_id = ?)', id);
-      run('DELETE FROM facts WHERE note_id = ?', id);
-      run('DELETE FROM reminders WHERE note_id = ?', id);
+      dropFrom(id);
     }
     run('DELETE FROM notes WHERE id = ?', id);
   });
@@ -214,7 +227,7 @@ export const deleteNote = (id: number, alsoFacts = false) =>
 
 export type KeepItem = { kind: 'fact' | 'reminder'; field: Field; value: string; date: Day | null; birthday?: Birthday | null };
 export type KeepGroup = { personId: number | null; newName: string | null; items: KeepItem[] };
-export type Receipt = { noteId: number; people: Pick<Person, 'id' | 'name' | 'cushion'>[]; added: number[]; birthdays: { id: number; before: Birthday | null }[]; reopened: { id: number; body: string } | null };
+export type Receipt = { noteId: number; people: Pick<Person, 'id' | 'name' | 'cushion'>[]; added: number[]; birthdays: { id: number; before: Birthday | null }[]; reopened: { id: number; body: string; people: number[] } | null };
 
 export const keepNote = (note: { body: string; voice: boolean; waitingId?: number | null }, groups: KeepGroup[], alsoAbout: number[] = []): Receipt =>
   write(() => {
@@ -231,14 +244,17 @@ export const keepNote = (note: { body: string; voice: boolean; waitingId?: numbe
       for (const item of g.items) {
         if (item.kind === 'reminder' && item.date) addReminder(id, item.value, item.date, noteId);
         else if (item.birthday) {
-          birthdays.push({ id, before: getPerson(id)?.birthday ?? null });
-          updatePerson(id, { birthday: item.birthday });
+          const before = getPerson(id)?.birthday ?? null;
+          birthdays.push({ id, before });
+          // "Her birthday is 19 May" doesn't mean the year is forgotten.
+          const sameDay = before && before.month === item.birthday.month && before.day === item.birthday.day;
+          updatePerson(id, { birthday: { ...item.birthday, year: item.birthday.year ?? (sameDay ? before.year : null) } });
         } else addFact(id, item.field, item.value, { noteId });
       }
     }
     linkNote(noteId, [...ids, ...alsoAbout]);
     const people = [...new Set([...ids, ...alsoAbout])].map((id) => getPerson(id)!).map(({ id, name, cushion }) => ({ id, name, cushion }));
-    return { noteId, people, added, birthdays, reopened: reopened ? { id: reopened.id, body: reopened.body } : null };
+    return { noteId, people, added, birthdays, reopened: reopened ? { id: reopened.id, body: reopened.body, people: reopened.people.map((p) => p.id) } : null };
   });
 
 /** Puts everything back as it was before `keepNote`. */
@@ -247,9 +263,8 @@ export const undoKeep = (r: Receipt) =>
     r.birthdays.toReversed().forEach((b) => updatePerson(b.id, { birthday: b.before }));
     if (r.reopened) {
       const before = r.reopened;
-      run('UPDATE facts SET replaced_at = NULL, replaced_by = NULL WHERE replaced_by IN (SELECT id FROM facts WHERE note_id = ?)', before.id);
-      run('DELETE FROM facts WHERE note_id = ?', before.id);
-      run('DELETE FROM reminders WHERE note_id = ?', before.id);
+      dropFrom(before.id);
+      run(`DELETE FROM note_people WHERE note_id = ? AND person_id NOT IN (${before.people.map(() => '?').join(',')})`, before.id, ...before.people);
       run('UPDATE notes SET waiting = 1, body = ? WHERE id = ?', before.body, before.id);
     } else deleteNote(r.noteId, true);
     r.added.forEach((id) => run('DELETE FROM people WHERE id = ?', id));
@@ -262,7 +277,7 @@ export const addReminder = (personId: number, title: string, due: Day, noteId: n
     const same = openRemindersFor(personId).find((r) => r.due === due && plain(r.title) === plain(title.trim()));
     return same?.id ?? run('INSERT INTO reminders (person_id, title, due, note_id, created_at) VALUES (?, ?, ?, ?, ?)', personId, title.trim(), due, noteId, Date.now()).lastInsertRowId;
   });
-export const updateReminder = (id: number, title: string, due: Day) => write(() => run('UPDATE reminders SET title = ?, due = ? WHERE id = ?', title.trim(), due, id));
+export const updateReminder = (id: number, title: string, due: Day) => write(() => run('UPDATE reminders SET title = ?, done_at = CASE WHEN due = ? THEN done_at END, due = ? WHERE id = ?', title.trim(), due, due, id));
 export const setReminderDone = (id: number, done: boolean) => write(() => run('UPDATE reminders SET done_at = ? WHERE id = ?', done ? Date.now() : null, id));
 export const deleteReminder = (id: number) => write(() => run('DELETE FROM reminders WHERE id = ?', id));
 export const getReminder = (id: number) => first<Reminder>('SELECT * FROM reminders WHERE id = ?', id);

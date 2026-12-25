@@ -142,3 +142,46 @@ it('matches names the way a microphone spells them', () => {
   expect(whoIsMeant('Anna', 'Dinner with Anna', [ana, annaB])).toEqual([annaB]);
   expect(whoIsMeant('Dana', 'Dana called', [dan])).toEqual([]);
 });
+
+describe('never files one person under another', () => {
+  const idOf = (l: string) => Number(l.slice(1));
+  const about = (name: string) => ({ person_id: null, name, kind: 'fact' as const, field: 'job' as const, value: 'Vet', date: null });
+  it.each([['Daniela', 'Daniel'], ['Gabriela', 'Gabriel'], ['Adriana', 'Adrian'], ['Alexandra', 'Alexandru'], ['Maria', 'Mario'], ['Mario', 'Maria'], ['Martin', 'Marin'], ['Andrei', 'Andra'], ['Andrei', 'Andrea']])(
+    '%s is not %s',
+    (said, saved) => {
+      const [g] = toGroups([about(said)], `${said} is a vet`, [P(1, saved)], idOf);
+      expect(g.personId).toBeNull();
+      expect(clearlyNamed(`${said} is a vet`, [P(1, saved)])).toEqual([]);
+    },
+  );
+  it('still knows the same name spelled or bent another way', () => {
+    for (const [said, saved] of [['Anna', 'Ana'], ['Anei', 'Ana'], ['Radului', 'Radu'], ['Eric', 'Erik']]) {
+      expect(toGroups([about(said)], `${said} is a vet`, [P(1, saved)], idOf)[0].personId).toBe(1);
+    }
+  });
+  it('reads a different surname as a different person', () => {
+    expect(clearlyNamed('Met Ana Marin, she is pregnant', [ana])).toEqual([]);
+    expect(clearlyNamed('Dinner with Ana Pop', [ana])).toEqual([ana]);
+    expect(clearlyNamed('Lunch with Ana Friday', [ana])).toEqual([ana]);
+    expect(clearlyNamed('Saw Ana. Tom was late', [ana])).toEqual([ana]);
+  });
+});
+
+describe('gathered notifications', () => {
+  const b = (id: number, day: string) => ({ day, age: null, gifts: [], person: { id, name: `B${id}` } });
+  const r = (id: number, due: string) => ({ id, due, title: `T${id}`, person: { id, name: `N${id}` } });
+  it('tells every birthday on its day', () => {
+    const plan = planNotifications({ reminders: [], birthdays: [b(1, '2026-12-29'), b(2, '2026-12-31'), b(3, '2027-01-02')] }, '2026-12-28', 2);
+    expect(plan.map((p) => [p.day, p.title])).toEqual([['2026-12-29', 'It’s B1’s birthday'], ['2026-12-31', 'It’s B2’s birthday'], ['2027-01-02', 'It’s B3’s birthday']]);
+  });
+  it('never tells anything late, and says when it is', () => {
+    const plan = planNotifications({ reminders: [r(1, '2026-12-28'), r(2, '2026-12-30'), r(3, '2026-12-31'), r(4, '2027-01-02')], birthdays: [] }, '2026-12-28', 2);
+    expect(plan.map((p) => p.day)).toEqual(['2026-12-28', '2026-12-30']);
+    expect(plan[1].body).toBe('N2: T2\nThursday, N3: T3\nSaturday, N4: T4');
+  });
+});
+
+it('keeps two reminders with the same words on different days', () => {
+  const c = (date: string) => ({ person_id: null, name: 'Ana', kind: 'reminder', field: 'other', value: 'Call', date });
+  expect(readResponse({ changes: [c('2027-01-01'), c('2027-02-01'), c('2027-01-01')] }, [])!.changes).toHaveLength(2);
+});

@@ -18,7 +18,7 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** Up to two things worth having in mind before seeing someone: what to ask, then what's newest. */
 const inMind = (id: number) => {
   const ask = openRemindersFor(id).slice(0, 1).map((r) => r.title);
-  const facts = factsFor(id).filter((f) => f.field !== 'gift' && f.field !== 'health').sort((a, b) => b.updated_at - a.updated_at).map((f) => f.value);
+  const facts = factsFor(id).filter((f) => !['gift', 'health', 'met'].includes(f.field)).sort((a, b) => b.updated_at - a.updated_at).map((f) => f.value);
   return [...ask, ...facts].slice(0, 2);
 };
 

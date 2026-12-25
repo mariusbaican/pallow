@@ -1,7 +1,7 @@
-import { onChange } from '@/db/client';
 import { comingUp, getSetting } from '@/db/queries';
 import { addDays, fromDay, shortDay } from '@/utils/dates';
 import { firstName } from '@/utils/names';
+import { afterChanges } from '@/utils/soon';
 import ComingUpWidget from '@/widgets/coming-up';
 
 export const refreshWidget = () => {
@@ -15,23 +15,12 @@ export const refreshWidget = () => {
   ComingUpWidget.updateSnapshot(hidden ? { items: [], empty: 'Open Pallow to see your people.' } : { items, empty: 'Nothing coming up soon.' });
 };
 
-export const keepWidgetFresh = () => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const later = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      try {
-        refreshWidget();
-      } catch (e) {
-        // The widget is a nicety. It must never take the app down with it.
-        if (__DEV__) console.warn('Widget not updated:', e);
-      }
-    }, 800);
-  };
-  later();
-  const off = onChange(later);
-  return () => {
-    clearTimeout(timer);
-    off();
-  };
-};
+export const keepWidgetFresh = () =>
+  afterChanges(() => {
+    try {
+      refreshWidget();
+    } catch (e) {
+      // The widget is a nicety. It must never take the app down with it.
+      if (__DEV__) console.warn('Widget not updated:', e);
+    }
+  }, 800);

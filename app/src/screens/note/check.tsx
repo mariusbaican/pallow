@@ -32,18 +32,20 @@ const Tick = ({ on }: { on: boolean }) => {
 
 const ItemRow = ({ item, was, onToggle, onChange }: { item: CheckItem; was: string | null; onToggle: () => void; onChange: (value: string) => void }) => {
   const theme = useTheme();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState(item.value);
   const label = item.kind === 'reminder' ? `Remind you ${onDay(item.date!)}` : FIELD[item.field].label;
   const value = item.birthday ? formatBirthday(item.birthday) : item.value;
   if (editing) {
-    const done = () => {
-      if (draft.trim()) onChange(draft.trim());
-      setEditing(false);
+    const done = () => setEditing(null);
+    // Kept as it's typed, so the button below never saves the old words.
+    const type = (next: string) => {
+      setDraft(next);
+      if (next.trim()) onChange(next.trim());
     };
     return (
       <View style={{ padding: 14, gap: 10 }}>
-        <Input label={label} value={draft} onChangeText={setDraft} autoFocus onSubmitEditing={done} returnKeyType="done" maxLength={240} />
+        <Input label={editing} value={draft} onChangeText={type} autoFocus onSubmitEditing={done} returnKeyType="done" maxLength={240} />
         <Button title="Done" kind="quiet" onPress={done} style={{ minHeight: 46 }} />
       </View>
     );
@@ -58,7 +60,10 @@ const ItemRow = ({ item, was, onToggle, onChange }: { item: CheckItem; was: stri
           {was && item.on ? <Text v="small">Now saved: {was}</Text> : null}
         </View>
       </Press>
-      <Press onPress={() => setEditing(true)} accessibilityLabel={`Change ${value}`} style={styles.edit}>
+      <Press onPress={() => {
+        setDraft(item.value);
+        setEditing(label);
+      }} accessibilityLabel={`Change ${value}`} style={styles.edit}>
         <Icon name="pencil" color={theme.soft} size={20} />
       </Press>
     </View>
@@ -67,6 +72,7 @@ const ItemRow = ({ item, was, onToggle, onChange }: { item: CheckItem; was: stri
 
 export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props) => {
   const [groups, setGroups] = useState(() => found.map((g) => ({ ...g, options: recentFirst(g.options) })));
+  const [without, setWithout] = useState<number[]>([]);
   const [choosing, setChoosing] = useState<string | null>(null);
   const change = (key: string, fn: (g: CheckGroup) => CheckGroup) => setGroups((all) => all.map((g) => (g.key === key ? fn(g) : g)));
   const changeItem = (key: string, item: string, fn: (i: CheckItem) => CheckItem) => change(key, (g) => ({ ...g, items: g.items.map((i) => (i.key === item ? fn(i) : i)) }));
@@ -76,7 +82,9 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
   const unsure = kept.filter((g) => !g.personId && !g.isNew);
   // Friends the note names without anything new still get the note itself, unless the name was unclear.
   const inGroups = new Set([...found, ...groups].flatMap((g) => [...(g.personId ? [g.personId] : []), ...g.options]));
-  const alsoAbout = mentioned.filter((id) => !inGroups.has(id));
+  const also = mentioned.filter((id) => !inGroups.has(id));
+  const alsoAbout = also.filter((id) => !without.includes(id));
+  const birthdayAtFirst = new Set(found.flatMap((g) => g.items.filter((i) => i.birthday).map((i) => i.key)));
 
   const words = ['', 'this', 'both', 'all three', 'all four', 'all five', 'all six'];
   const total = groups.reduce((n, g) => n + g.items.length, 0);
@@ -89,7 +97,7 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
         newName: g.personId ? null : g.name,
         items: g.items.filter((i) => i.on).map(({ kind, field, value, date, birthday }) => ({ kind, field, value, date, birthday })),
       })),
-      count === 0 ? mentioned : alsoAbout,
+      count === 0 ? mentioned.filter((id) => !without.includes(id)) : alsoAbout,
     );
 
   const picking = groups.find((g) => g.key === choosing);
@@ -142,6 +150,7 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
                       {g.options.slice(0, FEW).map((id) => (
                         <Chip key={id} title={getPerson(id)?.name ?? ''} onPress={() => change(g.key, (x) => ({ ...x, personId: id }))} />
                       ))}
+                      <Chip title="A new friend" icon="plus" onPress={() => change(g.key, (x) => ({ ...x, personId: null, isNew: true }))} />
                       <Chip title="Someone else" onPress={() => setChoosing(g.key)} />
                     </View>
                   </View>
@@ -154,8 +163,9 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
                       was={was(i)}
                       onToggle={() => changeItem(g.key, i.key, (x) => ({ ...x, on: !x.on }))}
                       onChange={(value) => changeItem(g.key, i.key, (x) => {
-                        const birthday = x.birthday ? parseBirthday(value) : null;
-                        return { ...x, value, on: true, birthday: birthday ?? null, field: x.birthday && !birthday ? 'other' : x.field };
+                        const isBirthday = birthdayAtFirst.has(x.key);
+                        const birthday = isBirthday ? parseBirthday(value) : null;
+                        return { ...x, value, on: true, birthday, field: isBirthday ? (birthday ? 'birthday' : 'other') : x.field };
                       })}
                     />
                   </View>
@@ -166,8 +176,15 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
         ) : (
           <Card style={{ padding: 18 }}><Text>{note}</Text></Card>
         )}
-        {alsoAbout.length && groups.length ? (
-          <Text v="small">The note is also kept with {alsoAbout.map((id) => getPerson(id)?.name).join(', ')}.</Text>
+        {also.length ? (
+          <View style={{ gap: 10 }}>
+            <Text v="small">{groups.length ? 'The note is also kept with' : 'The note is kept with'}</Text>
+            <View style={styles.chips}>
+              {also.map((id) => (
+                <Chip key={id} title={getPerson(id)?.name ?? ''} on={!without.includes(id)} onPress={() => setWithout((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]))} />
+              ))}
+            </View>
+          </View>
         ) : null}
       </ScrollView>
       <Footer>

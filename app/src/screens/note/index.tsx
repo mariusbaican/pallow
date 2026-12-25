@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 
 import { Screen } from '@/components/screen';
-import { addNote, addPerson, getNote, keepNote, linkNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
+import { addNote, addPerson, getNote, keepNote, linkNote, refileNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
 import { write } from '@/db/client';
 import { useSetting } from '@/hooks/use-live';
 import { offerNotifications } from '@/services/notify';
@@ -21,7 +21,7 @@ type Step =
   | { at: 'write'; busy: boolean }
   | { at: 'ask' }
   | { at: 'check'; groups: CheckGroup[]; mentioned: number[] }
-  | { at: 'people'; mentioned: number[]; likely: number[]; why: 'offline' | 'busy' | 'off' }
+  | { at: 'people'; mentioned: number[]; likely: number[]; why: 'offline' | 'busy' | 'off' | 'none' }
   | { at: 'saved'; receipt: Receipt; waiting: boolean };
 
 /**
@@ -31,7 +31,10 @@ type Step =
 export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; speak: boolean; waitingId: number | null }) => {
   const router = useRouter();
   const ai = useSetting('ai');
-  const [text, setText] = useState(() => (waitingId ? (getNote(waitingId)?.body ?? '') : ''));
+  const [saved] = useState(() => (waitingId ? (getNote(waitingId)?.body ?? '') : ''));
+  const [text, setText] = useState(saved);
+  /** The microphone starts by itself once, never again when this page comes back. */
+  const [speakFirst, setSpeakFirst] = useState(speak);
   const [voice, setVoice] = useState(false);
   const [step, setStep] = useState<Step>({ at: 'write', busy: false });
   const request = useRef<AbortController | null>(null);
@@ -39,10 +42,14 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
   const dated = useRef(false);
   const note = text.trim();
 
+  const askForNotifications = () => {
+    if (dated.current) setTimeout(() => void offerNotifications().catch(() => {}), 500);
+  };
+
   const leave = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
-    if (dated.current) setTimeout(() => void offerNotifications().catch(() => {}), 500);
+    askForNotifications();
   };
 
   const sort = async () => {
@@ -59,6 +66,8 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
   const next = () => (hasServer && ai === null ? setStep({ at: 'ask' }) : void sort());
 
   const keep = (groups: KeepGroup[], alsoAbout: number[]) => {
+    // Kept with nobody, a note could never be found again.
+    if (!groups.length && !alsoAbout.length) return setStep({ at: 'people', mentioned: [], likely: [], why: 'none' });
     const receipt = keepNote({ body: note, voice, waitingId }, groups, alsoAbout);
     setStep({ at: 'saved', receipt, waiting: false });
     dated.current = groups.some((g) => g.items.some((i) => i.kind === 'reminder' || i.birthday));
@@ -67,6 +76,7 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
   const keepForLater = (people: number[], waiting: boolean, newNames: string[]) => {
     const { noteId, added } = write(() => {
       const id = waitingId ?? addNote(note, [], { voice, waiting });
+      if (waitingId) refileNote(id, note, waiting);
       const made = newNames.map((name) => addPerson({ name }, id));
       linkNote(id, [...people, ...made]);
       return { noteId: id, added: made };
@@ -81,8 +91,8 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
       request.current?.abort();
       return setStep({ at: 'write', busy: false });
     }
-    if (step.at === 'write' && note && !waitingId) {
-      return Alert.alert('Leave this note?', 'What you wrote won’t be saved.', [
+    if (step.at === 'write' && note && note !== saved.trim()) {
+      return Alert.alert('Leave this note?', waitingId ? 'What you changed won’t be saved.' : 'What you wrote won’t be saved.', [
         { text: 'Keep writing', style: 'cancel' },
         { text: 'Leave', style: 'destructive', onPress: leave },
       ]);
@@ -108,7 +118,7 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
   return (
     <Screen>
       {step.at === 'write' ? (
-        <Write text={text} onText={setText} onVoice={() => setVoice(true)} about={about} speak={speak} busy={step.busy} onClose={back} onNext={next} />
+        <Write text={text} onText={setText} onVoice={() => setVoice(true)} about={about} speak={speakFirst} onSpeaking={() => setSpeakFirst(false)} busy={step.busy} onClose={back} onNext={next} />
       ) : step.at === 'ask' ? (
         <AskFirst
           onBack={back}
@@ -120,13 +130,16 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
       ) : step.at === 'check' ? (
         <Check note={note} groups={step.groups} mentioned={step.mentioned} onBack={back} onKeep={keep} />
       ) : step.at === 'people' ? (
-        <ChoosePeople why={step.why} mentioned={step.mentioned} likely={step.likely} onBack={back} onRetry={step.why === 'off' ? undefined : () => void sort()} onKeep={keepForLater} />
+        <ChoosePeople why={step.why} mentioned={step.mentioned} likely={step.likely} onBack={back} onRetry={step.why === 'off' || step.why === 'none' ? undefined : () => void sort()} onKeep={keepForLater} />
       ) : (
         <Saved
           receipt={step.receipt}
           waiting={step.waiting}
           onDone={leave}
-          onAnother={() => router.replace('/note')}
+          onAnother={() => {
+            askForNotifications();
+            router.replace('/note');
+          }}
           onUndo={() => {
             undoKeep(step.receipt);
             dated.current = false;

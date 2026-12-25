@@ -2,7 +2,7 @@
 import type { SortedChange } from './contract';
 import { parseBirthday, type Birthday, type Day } from './dates';
 import type { Field } from './fields';
-import { firstName, plain, whoIsMeant, type Named } from './names';
+import { firstName, plain, surelyNamed, whoIsMeant, type Named } from './names';
 
 export type CheckItem = { key: string; kind: 'fact' | 'reminder'; field: Field; value: string; date: Day | null; birthday: Birthday | null; on: boolean };
 export type CheckGroup = {
@@ -31,8 +31,8 @@ export const toGroups = <T extends Named>(changes: SortedChange[], note: string,
     const suggested = c.person_id ? idOf(c.person_id) : null;
     let personId: number | null = null;
     let options: number[] = [];
-    if (matches.length === 1) personId = matches[0].id;
-    else if (matches.length > 1) options = matches.map((m) => m.id);
+    if (matches.length === 1 && surelyNamed(c.name, matches[0])) personId = matches[0].id;
+    else if (matches.length) options = matches.map((m) => m.id);
     else if (suggested && suggested === about) personId = about;
     else if (suggested) {
       // No match by name ("my sister got a job"): trust the hint only if that friend is in the note at all.

@@ -87,7 +87,8 @@ export default function EditPerson() {
     const input = { name, nickname, phone, cushion, birthday };
     const pid = id ?? addPerson(input);
     if (id) updatePerson(id, input);
-    setGroups(pid, mine);
+    // A group name still being typed counts too.
+    setGroups(pid, newGroup?.trim() ? [...new Set([...mine, addGroup(newGroup)])] : mine);
     if (birthday) void offerNotifications().catch(() => {});
     if (id) router.back();
     else router.replace(`/person/${pid}`);

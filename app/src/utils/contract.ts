@@ -57,7 +57,7 @@ export const readResponse = (body: unknown, people: { id: string }[]): SortRespo
     const date = isDay(c?.date) ? c.date : null;
     if (!name || !value || (kind === 'reminder' && !date)) return [];
     const field = isField(c?.field) ? c.field : 'other';
-    const key = [name.toLowerCase(), kind, field, value.toLowerCase()].join('|');
+    const key = [name.toLowerCase(), kind, field, value.toLowerCase(), date].join('|');
     if (seen.has(key)) return [];
     seen.add(key);
     return [{ person_id: ids.has(c?.person_id) ? c.person_id : null, name, kind, field, value, date: kind === 'reminder' ? date : null }];

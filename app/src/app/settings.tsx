@@ -143,7 +143,7 @@ export default function Settings() {
         <Section title="Reminders">
           {[
             <SettingRow key="n" icon="bell" title="Notifications" detail="Birthdays and things you asked to remember" on={notify} onToggle={(on) => void toggleNotify(on)} />,
-            notify ? <SettingRow key="e" icon="heart" title="At most two a week" detail="Busy weeks are gathered together" on={!every} onToggle={(on) => setSetting('notify-all', on ? 'no' : 'yes')} /> : null,
+            notify ? <SettingRow key="e" icon="heart" title="Gather busy weeks" detail="About two notifications a week, plus birthdays" on={!every} onToggle={(on) => setSetting('notify-all', on ? 'no' : 'yes')} /> : null,
             notify ? <SettingRow key="h" icon="calendar" title="Time of day" value={`${String(hour).padStart(2, '0')}:00`} onPress={() => setSetting('notify-hour', String([8, 10, 12, 18, 20].find((h) => h > hour) ?? 8))} /> : null,
             <SettingRow key="c" icon="calendar" title="Look in my calendar" detail="Spots plans with friends, on this phone only" on={calendar} onToggle={(on) => void toggleCalendar(on)} />,
           ]}
