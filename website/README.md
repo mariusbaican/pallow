@@ -8,6 +8,7 @@ Plain HTML, CSS and one small script. No build step, no cookies, no outside requ
 | `privacy.html` | Privacy policy, served at `/privacy` |
 | `404.html` | Shown for addresses that don't exist |
 | `styles.css` | Looks, the seams that sew themselves as you scroll, and the friend page that scrolls inside its phone |
+| `wrangler.jsonc`, `.assetsignore` | How Cloudflare serves this folder, and which files it leaves out |
 | `main.js` | Everything you can play with, one block each: the cushions you can throw, the try-it note, the door, the search, the privacy switch and the evening sofa |
 | `img/sofa-*.svg`, `img/cushions/` | Drawn by `npm run art` in `../app`, the same art the app uses |
 | `img/friend.webp` | A photo of a made-up friend's page in the app |
@@ -29,7 +30,18 @@ Then open http://localhost:8000. This simple server needs `/privacy.html` instea
 
 ## Put it online
 
-Upload this folder to a host that serves `privacy.html` at `/privacy` and shows `404.html` for missing pages. Cloudflare Pages, Netlify and GitHub Pages do both. The site must sit at the top of a domain, not in a subfolder.
+The site is set up for Cloudflare Workers. In the Cloudflare dashboard, go to Workers & Pages, create an application from this GitHub repository and use:
+
+| Setting | Value |
+|---|---|
+| Project name | `pallow`, the same as in `wrangler.jsonc` |
+| Branch | `main` |
+| Build command | leave empty |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | `website` |
+| Build watch paths (Settings, Build) | `website/*` |
+
+After that, every push to `main` that changes this folder updates the site. The site must sit at the top of a domain, not in a subfolder.
 
 Before that:
 
@@ -39,4 +51,4 @@ Before that:
 
 ## When the app is on Google Play
 
-In `index.html`, point the two "Tell me when it's out" buttons at the Play page and reword them, along with "Coming soon to Android" and the first and third questions.
+Take out the banner (`<aside class="soon">`) at the top of all three pages. In `index.html`, point the two "Tell me when it's out" buttons at the Play page and reword them, along with "Coming soon to Android" and the first and third questions.
