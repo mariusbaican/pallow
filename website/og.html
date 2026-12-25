@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- The picture shown when someone shares the link. Open it at 1200 × 630 and save a screenshot as og.png. It isn't part of the site. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Sharing picture</title>
+<style>
+  @font-face { font-family: Gabarito; src: url(fonts/gabarito-800.woff2); font-weight: 800; }
+  @font-face { font-family: Figtree; src: url(fonts/figtree-600.woff2); font-weight: 600; }
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #FFD65C; color: #20234F; font: 800 78px/1 Gabarito; }
+  .floor { position: absolute; inset: 536px 0 0; background: #F59BAD; border-top: 10px solid #FFEDBB; }
+  .logo { position: absolute; left: 64px; top: 58px; width: 216px; }
+  h1 { position: absolute; left: 62px; top: 172px; font-size: 76px; letter-spacing: -.02em; line-height: 1; }
+  .sofa { position: absolute; left: 578px; top: 158px; width: 600px; }
+  .c { position: absolute; width: 150px; }
+  .c img { display: block; width: 100%; }
+  .c b { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-3deg); background: #fff; font-size: 29px; line-height: 1; padding: 8px 14px 10px; border-radius: 13px; }
+  .tag { position: absolute; background: #20234F; color: #fff; font: 600 27px/1.2 Figtree; padding: 12px 19px 13px; border-radius: 20px; white-space: nowrap; }
+  .tag::after { content: ''; position: absolute; left: var(--x); bottom: -8px; width: 20px; height: 20px; background: inherit; transform: rotate(45deg); border-radius: 3px; }
+</style>
+<div class="floor"></div>
+<img class="logo" src="img/pallow.svg" alt="">
+<h1>Remember<br>the little things<br>about your<br>friends</h1>
+<img class="sofa" src="img/sofa-back.svg" alt="">
+<div class="c" style="left:689px;top:336px;transform:rotate(-5deg)"><img src="img/cushions/rose-stripe.webp" alt=""><b>Ana</b></div>
+<div class="c" style="left:803px;top:334px;transform:rotate(3deg)"><img src="img/cushions/ink-gingham.webp" alt=""><b>Mihai</b></div>
+<div class="c" style="left:917px;top:336px;transform:rotate(-2deg)"><img src="img/cushions/sky-line.webp" alt=""><b>Tom</b></div>
+<img class="sofa" src="img/sofa-front.svg" alt="">
+<div class="c" style="left:398px;top:462px;transform:rotate(-13deg)"><img src="img/cushions/coral-stripe.webp" alt=""><b>Ben</b></div>
+<div class="tag" style="left:640px;top:252px;--x:112px;transform:rotate(-3deg)">Exam on Tuesday</div>
+<div class="tag" style="left:900px;top:250px;--x:84px;transform:rotate(2deg)">Moved to Lisbon</div>
+</html>

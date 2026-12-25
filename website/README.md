@@ -15,7 +15,8 @@ Plain HTML, CSS and a few small scripts. No build step, no cookies, no outside r
 | `main.js` | Everything you can play with, one block each: the cushions you can throw, the try-it note, the door, the search, the privacy switch and the evening sofa |
 | `img/sofa-*.svg`, `img/cushions/` | Drawn by `npm run art` in `../app`, the same art the app uses |
 | `img/friend.webp` | A photo of a made-up friend's page in the app |
-| `og.png` | The picture shown when someone shares the link |
+| `og.png`, `og.html` | The picture shown when someone shares the link, and the page it's a screenshot of (1200 × 630) |
+| `_headers` | Keeps the `workers.dev` address out of search results, and tells browsers what to hold on to |
 
 ## See it on your computer
 
