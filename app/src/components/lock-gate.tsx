@@ -2,6 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
+import { setSetting } from '@/db/queries';
 import { useSetting } from '@/hooks/use-live';
 import { useTheme } from '@/theme';
 
@@ -23,6 +24,13 @@ export const LockGate = ({ children }: { children: React.ReactNode }) => {
   const unlock = async () => {
     if (asking.current) return;
     asking.current = true;
+    // Someone who has since removed their phone's PIN must not be shut out of their own notes.
+    const level = await LocalAuthentication.getEnrolledLevelAsync().catch(() => null);
+    if (level === LocalAuthentication.SecurityLevel.NONE) {
+      asking.current = false;
+      setSetting('lock', 'no');
+      return setLocked(false);
+    }
     const result = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Pallow', cancelLabel: 'Not now' }).catch(() => ({ success: false }));
     asking.current = false;
     if (result.success) setLocked(false);

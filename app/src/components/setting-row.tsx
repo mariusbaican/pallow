@@ -1,4 +1,4 @@
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
@@ -10,6 +10,8 @@ type Props = { icon?: IconName; title: string; detail?: string; value?: string; 
 
 export const SettingRow = ({ icon, title, detail, value, danger, onPress, on, onToggle }: Props) => {
   const theme = useTheme();
+  // With large text there's no room for both on one line.
+  const stacked = useWindowDimensions().fontScale > 1.3;
   const isSwitch = onToggle !== undefined;
   const color = danger ? theme.danger : theme.ink;
   return (
@@ -25,8 +27,9 @@ export const SettingRow = ({ icon, title, detail, value, danger, onPress, on, on
       <View style={{ flex: 1, gap: 1 }}>
         <Text v="strong" style={{ color }}>{title}</Text>
         {detail ? <Text v="small">{detail}</Text> : null}
+        {value && stacked ? <Text v="small">{value}</Text> : null}
       </View>
-      {value ? <Text v="small">{value}</Text> : null}
+      {value && !stacked ? <Text v="small">{value}</Text> : null}
       {isSwitch ? (
         <Switch
           value={on}

@@ -16,6 +16,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { LockGate } from '@/components/lock-gate';
 import { useSetting } from '@/hooks/use-live';
+import { clearOldCopies } from '@/services/backup';
 import { keepNotificationsFresh } from '@/services/notify';
 import { keepWidgetFresh } from '@/services/widget';
 import { useTheme } from '@/theme';
@@ -44,6 +45,11 @@ export default function RootLayout() {
   useEffect(() => void SystemUI.setBackgroundColorAsync(theme.bg), [theme.bg]);
   useEffect(keepNotificationsFresh, []);
   useEffect(keepWidgetFresh, []);
+  useEffect(() => {
+    // Off the start-up path: nothing on screen waits for it.
+    const t = setTimeout(clearOldCopies, 4000);
+    return () => clearTimeout(t);
+  }, []);
 
   if (!ready) return null;
   return (

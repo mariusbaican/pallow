@@ -61,7 +61,8 @@ export const Saved = ({ receipt, waiting, onDone, onAnother, onUndo }: Props) =>
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
-  const sofa = Math.min(width - 24, 380, height * 0.52);
+  // Whatever is left between the words and the floor.
+  const sofa = Math.min(width - 24, 380, (height * 0.63 - insets.top - 165) / 0.76);
   const unit = sofa / 360;
 
   const friends = receipt.people.slice(0, 5);

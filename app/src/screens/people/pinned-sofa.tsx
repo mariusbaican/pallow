@@ -15,7 +15,7 @@ export const PinnedSofa = ({ people }: { people: Pick<Person, 'id' | 'name' | 'c
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friends}>
         {people.map((p) => (
           <Press key={p.id} accessibilityLabel={p.name} onPress={() => router.push(`/person/${p.id}`)}>
-            <Cushion name={p.name} design={p.cushion} size={84} />
+            <Cushion name={p.name} design={p.cushion} size={people.length > 4 ? 78 : 84} />
           </Press>
         ))}
       </ScrollView>
@@ -28,7 +28,7 @@ export const PinnedSofa = ({ people }: { people: Pick<Person, 'id' | 'name' | 'c
 
 const styles = StyleSheet.create({
   back: { marginHorizontal: EDGE, borderTopLeftRadius: 30, borderTopRightRadius: 30, borderBottomLeftRadius: 14, borderBottomRightRadius: 14, overflow: 'hidden', paddingTop: 14 },
-  friends: { paddingHorizontal: 14, gap: 4, flexGrow: 1 },
+  friends: { paddingHorizontal: 14, gap: 3, flexGrow: 1 },
   seat: { height: 22, marginTop: -3 },
   stitch: { marginTop: 4, marginHorizontal: 14, borderTopWidth: 2, borderStyle: 'dashed', borderColor: '#6E74C8' },
 });

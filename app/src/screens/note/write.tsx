@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Linking, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import { Linking, StyleSheet, TextInput, useWindowDimensions, View, type TextInputInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 
@@ -63,11 +63,14 @@ export const Write = ({ text, onText, onVoice, about, speak, busy, onClose, onNe
   }, []);
 
   const heading = person ? `What’s new with ${firstName(person)}?` : 'What’s new with your people?';
+  // On a small phone the keyboard leaves little room, and all of it should go to the writing.
+  const { height, fontScale } = useWindowDimensions();
+  const tight = height / fontScale < 700;
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <TopBar close onBack={onClose} />
+      <TopBar close onBack={onClose} title={tight ? (person ? firstName(person) : 'What’s new?') : undefined} />
       <View style={styles.page}>
-        <Text v="title">{heading}</Text>
+        {tight ? null : <Text v="title">{heading}</Text>}
         <View style={[styles.paper, { backgroundColor: theme.card }]}>
           <TextInput
             ref={input}

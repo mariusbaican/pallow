@@ -85,7 +85,9 @@ export default function Settings() {
   }
 
   const toggleLock = async (on: boolean) => {
-    if (on && (await LocalAuthentication.getEnrolledLevelAsync()) === LocalAuthentication.SecurityLevel.NONE) {
+    const none = (await LocalAuthentication.getEnrolledLevelAsync()) === LocalAuthentication.SecurityLevel.NONE;
+    if (none && !on) return setSetting('lock', 'no');
+    if (none) {
       return Alert.alert('Your phone has no lock yet', 'Set a PIN, pattern or fingerprint in your phone’s settings first. Pallow uses the same one.');
     }
     const ok = await LocalAuthentication.authenticateAsync({ promptMessage: on ? 'Lock Pallow' : 'Turn off the lock' });

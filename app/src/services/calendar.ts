@@ -4,7 +4,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import { allNames, getSetting, type Person } from '@/db/queries';
 import { today, toDay, type Day } from '@/utils/dates';
-import { possiblePeople } from '@/utils/names';
+import { clearlyNamed } from '@/utils/names';
 
 export type Plan = { id: string; title: string; start: Date; end: Date; allDay: boolean; day: Day; people: Pick<Person, 'id' | 'name' | 'cushion'>[] };
 
@@ -32,10 +32,10 @@ export const plansWithFriends = async (): Promise<Plan[]> => {
       const title = e.title ?? '';
       // Birthday calendars would repeat what Pallow already knows.
       if (!title || /birthday|zi de naștere|ziua de naștere/i.test(title)) return [];
-      const people = possiblePeople(title, names);
+      const people = clearlyNamed(title, names);
       const start = new Date(e.startDate as string | Date);
       const key = `${title}|${start.getTime()}`;
-      if (!people.length || people.length > 6 || seen.has(key)) return [];
+      if (!people.length || seen.has(key)) return [];
       seen.add(key);
       return [{ id: key, title, start, end: new Date(e.endDate as string | Date), allDay: !!e.allDay, day: toDay(start), people }];
     })

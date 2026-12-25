@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { all, run, write } from '@/db/client';
@@ -54,9 +54,16 @@ export const restoreBackup = (b: Backup) => {
   });
 };
 
+/** Copies wait in the cache while another app picks them up. They hold everything, so none outlives the next start. */
+export const clearOldCopies = () => {
+  for (const f of new Directory(Paths.cache).list()) {
+    if (f instanceof File && /^pallow-.*\.json$/.test(f.name)) f.delete();
+  }
+};
+
 export const shareBackup = async () => {
+  clearOldCopies();
   const file = new File(Paths.cache, `pallow-${today()}.json`);
-  if (file.exists) file.delete();
   file.create();
   file.write(JSON.stringify(makeBackup(), null, 1));
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'Save a copy of your friends' });
