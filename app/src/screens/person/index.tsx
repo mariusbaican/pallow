@@ -128,7 +128,7 @@ export const PersonPage = ({ id }: { id: number }) => {
   const still = useReducedMotion();
   /** A little jump when they're given a place on the sofa. */
   const hop = useSharedValue(0);
-  const pop = useAnimatedStyle(() => ({ transform: [{ translateY: hop.get() * -16 }, { rotate: `${hop.get() * -8}deg` }] }));
+  const pop = useAnimatedStyle(() => ({ transform: [{ translateY: hop.get() * -9 }, { rotate: `${hop.get() * -9}deg` }] }));
   const data = useLive(() => {
     const person = getPerson(id);
     return person && { person, facts: factsFor(id), past: pastFactsFor(id), notes: notesFor(id, { limit: 3 }), noteCount: countNotesFor(id), reminders: openRemindersFor(id), groups: groupsFor(id) };
