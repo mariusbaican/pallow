@@ -16,12 +16,13 @@ type Props = {
   likely: number[];
   onBack: () => void;
   onRetry?: () => void;
-  onKeep: (people: number[], waiting: boolean) => void;
+  onKeep: (people: number[], waiting: boolean, newNames: string[]) => void;
 };
 
 /** When a note can't be sorted, it's still never lost. */
 export const ChoosePeople = ({ why, mentioned, likely, onBack, onRetry, onKeep }: Props) => {
   const [picked, setPicked] = useState(mentioned);
+  const [names, setNames] = useState<string[]>([]);
   const [title, note] = SAY[why];
   return (
     <PeoplePicker
@@ -31,8 +32,9 @@ export const ChoosePeople = ({ why, mentioned, likely, onBack, onRetry, onKeep }
       picked={picked}
       likely={[...new Set([...mentioned, ...recentFirst(likely)])]}
       onToggle={(id) => setPicked((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]))}
+      fresh={{ names, onAdd: (name) => setNames((all) => [...all, name]), onRemove: (name) => setNames((all) => all.filter((x) => x !== name)) }}
       extra={onRetry ? <Button kind="quiet" title="Try sorting again" onPress={onRetry} /> : undefined}
-      done={{ title: 'Keep the note', onPress: () => onKeep(picked, why !== 'off' || !picked.length) }}
+      done={{ title: 'Keep the note', onPress: () => onKeep(picked, why !== 'off' || !(picked.length + names.length), names) }}
     />
   );
 };

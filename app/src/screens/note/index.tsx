@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 
 import { Screen } from '@/components/screen';
-import { addNote, getNote, keepNote, linkNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
+import { addNote, addPerson, getNote, keepNote, linkNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
 import { write } from '@/db/client';
 import { useSetting } from '@/hooks/use-live';
 import { offerNotifications } from '@/services/notify';
@@ -64,14 +64,15 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
     dated.current = groups.some((g) => g.items.some((i) => i.kind === 'reminder' || i.birthday));
   };
 
-  const keepForLater = (people: number[], waiting: boolean) => {
-    if (waitingId) {
-      write(() => linkNote(waitingId, people));
-      return leave();
-    }
-    const noteId = addNote(note, people, { voice, waiting });
-    const saved = getNote(noteId)!;
-    setStep({ at: 'saved', waiting, receipt: { noteId, people: saved.people, added: [], birthdays: [], reopened: null } });
+  const keepForLater = (people: number[], waiting: boolean, newNames: string[]) => {
+    const { noteId, added } = write(() => {
+      const id = waitingId ?? addNote(note, [], { voice, waiting });
+      const made = newNames.map((name) => addPerson({ name }, id));
+      linkNote(id, [...people, ...made]);
+      return { noteId: id, added: made };
+    });
+    if (waitingId) return leave();
+    setStep({ at: 'saved', waiting, receipt: { noteId, people: getNote(noteId)!.people, added, birthdays: [], reopened: null } });
   };
 
   const back = () => {

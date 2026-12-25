@@ -1,4 +1,4 @@
-const { withAndroidColors, withAndroidColorsNight, withAndroidStyles, withDangerousMod } = require('expo/config-plugins');
+const { withAndroidColors, withAndroidColorsNight, withAndroidManifest, withAndroidStyles, withDangerousMod } = require('expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
@@ -23,6 +23,13 @@ const ROUNDED = `<?xml version="1.0" encoding="utf-8"?>
 `;
 
 module.exports = (config) => {
+  // Android refuses plain http. It is only allowed in test builds that talk to a server on this computer.
+  config = withAndroidManifest(config, (c) => {
+    const app = c.modResults.manifest.application[0].$;
+    if (process.env.EXPO_PUBLIC_PALLOW_SERVER?.startsWith('http://')) app['android:usesCleartextTraffic'] = 'true';
+    else delete app['android:usesCleartextTraffic'];
+    return c;
+  });
   config = withAndroidColors(config, setAll(LIGHT));
   config = withAndroidColorsNight(config, setAll(DARK));
   config = withAndroidStyles(config, (c) => {
