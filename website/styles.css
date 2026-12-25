@@ -26,7 +26,7 @@ a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: .08
 a:hover { text-decoration-thickness: .14em; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 8px; }
 .small { font-size: 1rem; }
-.skip { position: absolute; left: 16px; top: 12px; transform: translateY(-300%); z-index: 9; background: #fff; padding: 12px 18px; border-radius: 12px; }
+.skip { position: absolute; left: 16px; top: 12px; transform: translateY(-300%); z-index: 21; background: #fff; padding: 12px 18px; border-radius: 12px; }
 .skip:focus { transform: none; }
 
 .btn { display: inline-block; background: var(--indigo); color: #fff; font-size: 1.25rem; line-height: 1.2; padding: 18px 28px; border-radius: 20px; text-decoration: none; touch-action: manipulation; transition: transform .15s var(--out), background-color .15s; }
@@ -38,11 +38,23 @@ a:hover { text-decoration-thickness: .14em; }
 /* Top */
 .soon { position: relative; background: var(--indigo); color: #fff; font-weight: 600; font-size: 1rem; line-height: 1.35; text-align: center; text-wrap: balance; padding: 11px var(--edge) 19px; }
 .soon::after { content: ''; position: absolute; left: 0; right: 0; bottom: 7px; height: 3px; background: repeating-linear-gradient(90deg, var(--yellow) 0 12px, transparent 12px 21px); }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px var(--edge); background: var(--yellow); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 8px var(--edge); background: var(--yellow); position: relative; transition: transform .26s var(--out), background-color .2s; }
 .logo { padding: 6px 0; }
 .top nav { display: flex; gap: clamp(18px, 3vw, 36px); }
+.top nav a { font-size: min(1em, 6.5vw); }
 .top nav a, .foot a { font-weight: 600; text-decoration: none; padding: 10px 0; }
 .top nav a:hover, .foot a:hover { text-decoration: underline; }
+
+/* Further down the page bar.js lets the bar follow along: out of the way going down, back going up. */
+.top .btn { position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; font-size: min(1.1rem, 4.6vw); padding: 11px 18px; border-radius: 14px; white-space: nowrap; opacity: 0; visibility: hidden; transition: transform .15s var(--out), background-color .15s, opacity .2s, visibility .2s; }
+.top nav { transition: transform .26s var(--out), opacity .2s, visibility .2s; }
+.top::after { content: ''; position: absolute; left: 0; right: 0; bottom: 3px; height: 3px; background: repeating-linear-gradient(90deg, var(--yellow) 0 12px, transparent 12px 21px); opacity: 0; transition: opacity .2s; }
+.top.follow { position: sticky; top: 0; z-index: 20; background: #fff; box-shadow: 0 6px 20px rgb(32 35 79 / .12); }
+.top.follow::after { opacity: 1; }
+.top.follow .btn { opacity: 1; visibility: visible; }
+.top.follow nav { transform: translateX(calc(-1 * var(--btn, 0px) - clamp(18px, 3vw, 36px))); }
+.top.away { transform: translateY(-110%); box-shadow: none; }
+.top:has(:focus-visible) { transform: none; }
 
 /* A room: a sofa, and cushions that main.js can throw about. Without it they simply sit. */
 .room { --s: 400px; --below: 0px; position: relative; height: calc(var(--s) * .73 + var(--below)); }
@@ -239,7 +251,7 @@ html:not(.js) .seat-for { display: none; }
 .text .small { color: var(--soft); }
 .text ul { padding-left: 1.2em; margin: 10px 0; }
 .text p + p { margin-top: 12px; }
-.lost { min-height: calc(100svh - 212px); display: flex; flex-direction: column; justify-content: space-between; }
+.lost { min-height: calc(100svh - 188px); display: flex; flex-direction: column; justify-content: space-between; }
 
 @media (max-width: 900px) {
   .how { grid-template-columns: minmax(0, 34rem); justify-items: center; gap: 36px; }
@@ -258,6 +270,9 @@ html:not(.js) .seat-for { display: none; }
 }
 @media (max-width: 560px) {
   .top nav a:not(:first-child) { display: none; }
+  .top .logo img { width: min(138px, 31vw); }
+  .top .btn { padding: 11px 14px; }
+  .top.follow nav { transform: none; opacity: 0; visibility: hidden; }
   .tag { font-size: min(.95rem, 4.4vw); padding: 8px 12px; }
   .porch { grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; gap: 34px; }
   .doorway { left: 36px; }

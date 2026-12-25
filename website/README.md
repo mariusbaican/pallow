@@ -1,6 +1,6 @@
 # Pallow website
 
-Plain HTML, CSS and one small script. No build step, no cookies, no outside requests.
+Plain HTML, CSS and two small scripts. No build step, no cookies, no outside requests.
 
 | File | What it is |
 |---|---|
@@ -9,6 +9,7 @@ Plain HTML, CSS and one small script. No build step, no cookies, no outside requ
 | `404.html` | Shown for addresses that don't exist |
 | `styles.css` | Looks, the seams that sew themselves as you scroll, and the friend page that scrolls inside its phone |
 | `wrangler.jsonc`, `.assetsignore` | How Cloudflare serves this folder, and which files it leaves out |
+| `bar.js` | Hides the top bar as you scroll down and brings it back as you scroll up |
 | `main.js` | Everything you can play with, one block each: the cushions you can throw, the try-it note, the door, the search, the privacy switch and the evening sofa |
 | `img/sofa-*.svg`, `img/cushions/` | Drawn by `npm run art` in `../app`, the same art the app uses |
 | `img/friend.webp` | A photo of a made-up friend's page in the app |
@@ -51,4 +52,4 @@ Before that:
 
 ## When the app is on Google Play
 
-Take out the banner (`<aside class="soon">`) at the top of all three pages. In `index.html`, point the two "Tell me when it's out" buttons at the Play page and reword them, along with "Coming soon to Android" and the first and third questions.
+Take out the banner (`<aside class="soon">`) at the top of all three pages. In `index.html`, point every "Tell me when it's out" button (there's one in the top bar of `privacy.html` too) at the Play page and reword them, along with "Coming soon to Android" and the first and third questions.
