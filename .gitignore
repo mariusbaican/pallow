@@ -6,3 +6,6 @@
 # Tools and editors
 .DS_Store
 .idea/
+
+# What `wrangler dev` leaves behind
+.wrangler/

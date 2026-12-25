@@ -1,9 +1,16 @@
 {
   // Tells Cloudflare how to serve this folder. The name must match the project's name there.
   "name": "pallow",
+  "main": "worker.js",
   "compatibility_date": "2026-12-25",
   "assets": {
     "directory": ".",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  // Who to email when the app is out. Cloudflare creates it the first time the site is deployed, and keeps it in the EU.
+  "d1_databases": [{ "binding": "DB", "database_name": "pallow-list", "jurisdiction": "eu" }],
+  // Five tries a minute from one internet address.
+  "ratelimits": [{ "name": "TRIES", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }]
 }
