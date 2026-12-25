@@ -7,18 +7,27 @@ export const plain = (s: string) =>
 
 const words = (s: string): string[] => plain(s).replace(/['’]s\b/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
 
-/** Endings that Romanian (and a few others) add to a name: Anei, Mihaiului, Andreea → Andreei. */
-const ENDINGS = new Set(['', 'a', 'e', 'i', 'ei', 'ii', 'iei', 'u', 'ul', 'ului', 'lui', 'o', 's']);
-
+/**
+ * Romanian bends names (Ana: Anei, Radu: Radului, Mihai: Mihaiului) and German adds an s.
+ * An added "a" is never an ending: Dan and Dana, Paul and Paula are different people.
+ */
 export const sameName = (word: string, name: string) => {
   if (word === name) return true;
   if (name.length < 3 || word.length < 3) return false;
-  const stem = name.replace(/[aeu]$/, '');
-  return stem.length >= 2 && word.startsWith(stem) && ENDINGS.has(word.slice(stem.length)) && word.length >= name.length;
+  if (name.endsWith('a')) {
+    const stem = name.slice(0, -1);
+    return ['ei', 'ii', 'iei', 'o', ...(stem.endsWith('ee') ? ['i'] : [])].some((e) => word === stem + e);
+  }
+  const stem = name.replace(/u$/, '');
+  return word === `${name}s` || ['ul', 'ului', 'lui', 'ule'].some((e) => word === stem + e || word === name + e);
 };
 
-/** One slip allowed in longer names, since speech recognition spells names its own way. */
+/** Anna and Ana, Philip and Filip, Eric and Erik: the same name to a microphone. */
+const sound = (s: string) => s.replace(/ph/g, 'f').replace(/y/g, 'i').replace(/c(?=[^eih]|$)/g, 'k').replace(/(.)\1+/g, '$1');
+
+/** Same sound, or one slip in a longer name, since speech recognition spells names its own way. */
 const nearName = (a: string, b: string) => {
+  if (Math.min(a.length, b.length) >= 3 && sound(a) === sound(b)) return true;
   if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
@@ -38,7 +47,8 @@ export const possiblePeople = <T extends Named>(text: string, people: T[]): T[] 
 
 /**
  * Friends that `name` could mean, given the whole note. More than one means we must ask.
- * A surname anywhere in the note settles it ("Ana Pop … Ana said").
+ * The full name anywhere in the note settles it ("Ana Pop … Ana said"), but a surname next to
+ * someone else doesn't: "Ana Pop and Mihai" says nothing about which Mihai.
  */
 export const whoIsMeant = <T extends Named>(name: string, note: string, people: T[]): T[] => {
   const asked = words(name);
@@ -53,8 +63,28 @@ export const whoIsMeant = <T extends Named>(name: string, note: string, people: 
   }
   if (found.length < 2) return found;
   const tokens = words(note);
-  const bySurname = found.filter((p) => words(p.name).slice(1).some((n) => tokens.includes(n)));
+  const bySurname = found.filter((p) =>
+    tokens.some((t, i) => handles(p).some((h) => sameName(t, h)) && words(p.name).slice(1).some((n) => (tokens[i + 1] && sameName(tokens[i + 1], n)) || tokens[i - 1] === n)),
+  );
   return bySurname.length === 1 ? bySurname : found;
+};
+
+/**
+ * Friends the note names beyond doubt, so it can be kept with them without asking.
+ * Capital letters matter here, or "will" and "may" would count as friends.
+ */
+export const clearlyNamed = <T extends Named>(note: string, people: T[]): T[] => {
+  const raw = note.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const lazy = !/\p{Lu}/u.test(note);
+  const found = new Map<number, T>();
+  for (const word of new Set(raw)) {
+    if (!lazy && !/^\p{Lu}/u.test(word)) continue;
+    const token = plain(word);
+    if (!people.some((p) => handles(p).some((h) => sameName(token, h)))) continue;
+    const meant = whoIsMeant(word, note, people);
+    if (meant.length === 1) found.set(meant[0].id, meant[0]);
+  }
+  return [...found.values()];
 };
 
 export const initials = (name: string) => {

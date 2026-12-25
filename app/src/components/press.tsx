@@ -23,7 +23,7 @@ export const Press = ({ style, children, row, tint, onPressIn, onPressOut, disab
         style,
         row
           ? { backgroundColor: down ? tint : 'transparent' }
-          : { transform: [{ scale: down && !reduced ? 0.97 : 1 }], opacity: down && reduced ? 0.7 : 1, transitionProperty: ['transform', 'opacity'], transitionDuration: 130, transitionTimingFunction: EASE_OUT },
+          : { transform: [{ scale: down && !reduced ? 0.97 : 1 }], ...(down && reduced ? { opacity: 0.7 } : null), transitionProperty: ['transform', 'opacity'], transitionDuration: 130, transitionTimingFunction: EASE_OUT },
       ]}>
       {children}
     </AnimatedPressable>

@@ -7,7 +7,7 @@ import { Button, IconButton } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Input } from '@/components/input';
 import { Press } from '@/components/press';
-import { Card, Footer, Screen, TopBar } from '@/components/screen';
+import { Card, Footer, Gone, Screen, TopBar } from '@/components/screen';
 import { Text } from '@/components/text';
 import { addFact, deleteFact, factsFor, getFact, getNote, getPerson, updateFact } from '@/db/queries';
 import { EDGE, useTheme } from '@/theme';
@@ -27,7 +27,7 @@ export default function FactScreen() {
   const [field, setField] = useState<Field>(fact?.field ?? FIELD_ORDER.find((f) => !taken.has(f)) ?? 'other');
   const [value, setValue] = useState(fact?.value ?? '');
   const [label, setLabel] = useState(fact?.label ?? '');
-  if (!person) return <Screen><TopBar close /></Screen>;
+  if (!person) return <Gone />;
 
   const save = () => {
     if (fact) updateFact(fact.id, value, label);

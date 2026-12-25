@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Text } from '@/components/text';
@@ -13,25 +14,30 @@ const STEP = 17;
 export const AlphabetRail = ({ letters, onLetter }: { letters: string[]; onLetter: (index: number) => void }) => {
   const theme = useTheme();
   const [at, setAt] = useState<number | null>(null);
-  const last = useRef<number | null>(null);
+  const last = useSharedValue(-1);
+  const count = letters.length;
 
-  const go = (y: number) => {
-    const i = Math.max(0, Math.min(letters.length - 1, Math.floor(y / STEP)));
-    if (last.current === i) return;
-    last.current = i;
+  const go = (i: number) => {
     setAt(i);
     void Haptics.selectionAsync();
     onLetter(i);
   };
-  const end = () => {
-    last.current = null;
-    setAt(null);
+  // Only a change of letter reaches React, not every movement of the finger.
+  const move = (y: number) => {
+    'worklet';
+    const i = Math.max(0, Math.min(count - 1, Math.floor(y / STEP)));
+    if (last.get() === i) return;
+    last.set(i);
+    scheduleOnRN(go, i);
   };
   const slide = Gesture.Pan()
     .minDistance(0)
-    .onBegin((e) => scheduleOnRN(go, e.y))
-    .onUpdate((e) => scheduleOnRN(go, e.y))
-    .onFinalize(() => scheduleOnRN(end));
+    .onBegin((e) => move(e.y))
+    .onUpdate((e) => move(e.y))
+    .onFinalize(() => {
+      last.set(-1);
+      scheduleOnRN(setAt, null);
+    });
 
   return (
     <View style={styles.holder} pointerEvents="box-none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

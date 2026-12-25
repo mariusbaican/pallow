@@ -108,7 +108,8 @@
             }
           ]
         }
-      ]
+      ],
+      "./plugins/with-android-look"
     ],
     "experiments": {
       "typedRoutes": true,

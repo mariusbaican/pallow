@@ -54,3 +54,11 @@ const styles = StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   footer: { paddingHorizontal: EDGE, paddingTop: 10, gap: 10 },
 });
+
+/** For an old notification or link that points at something since deleted. */
+export const Gone = () => (
+  <Screen>
+    <TopBar close />
+    <Text v="heading" center style={{ paddingTop: 80 }}>This isn’t here any more</Text>
+  </Screen>
+);

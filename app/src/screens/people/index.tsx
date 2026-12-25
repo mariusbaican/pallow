@@ -47,6 +47,9 @@ export const People = () => {
   const [group, setGroup] = useState<number | null>(null);
   const [sort, setSort] = useState<'name' | 'recent'>('name');
   const search = useDeferredValue(query.trim());
+  /** The alphabet appears once the sofa and group chips have scrolled away, so it never covers them. */
+  const headerHeight = useRef(0);
+  const [pastHeader, setPastHeader] = useState(false);
 
   const groups = useLive(listGroups);
   const active = groups.some((g) => g.id === group) ? group : null;
@@ -81,7 +84,7 @@ export const People = () => {
   const pinned = people.filter((p) => p.pinned);
 
   const header = search ? null : (
-    <View style={{ gap: 14, paddingTop: 14 }}>
+    <View style={{ gap: 14, paddingTop: 14, paddingBottom: lettered ? 0 : 8 }} onLayout={(e) => { headerHeight.current = e.nativeEvent.layout.height; }}>
       {waiting > 0 ? (
         <Press onPress={() => router.push('/settings?show=waiting')} accessibilityLabel={`${waiting} notes to sort`} style={[styles.notice, { backgroundColor: theme.wash }]}>
           <Icon name="note" color={theme.ink} size={21} />
@@ -130,6 +133,8 @@ export const People = () => {
               accessibilityLabel="Search your people"
               returnKeyType="search"
               autoCorrect={false}
+              cursorColor={theme.ink}
+              selectionColor={theme.dark ? theme.butter : theme.sofa}
               maxFontSizeMultiplier={1.4}
               style={[styles.input, { color: theme.ink }]}
             />
@@ -161,10 +166,12 @@ export const People = () => {
               </View>
             }
             contentContainerStyle={{ paddingBottom: 48 }}
+            onScroll={(e) => setPastHeader(e.nativeEvent.contentOffset.y > headerHeight.current - 40)}
+            scrollEventThrottle={64}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           />
-          {!search && letters.length > 7 ? (
+          {!search && pastHeader && letters.length > 7 ? (
             <AlphabetRail letters={letters.map((l) => l.letter)} onLetter={(i) => list.current?.scrollToIndex({ index: letters[i].index, animated: false, viewOffset: 0 })} />
           ) : null}
         </View>

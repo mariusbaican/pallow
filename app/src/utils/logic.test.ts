@@ -1,11 +1,11 @@
 import { readRequest, readResponse } from './contract';
 import { friendlyDay, isDay, nextBirthday, parseBirthday, turningAge } from './dates';
-import { listNames, possiblePeople, sameName, whoIsMeant } from './names';
+import { clearlyNamed, listNames, possiblePeople, sameName, whoIsMeant } from './names';
 import { planNotifications, type PlanSource } from './plan-notifications';
 import { toGroups } from './resolve';
 
 const P = (id: number, name: string, nickname?: string) => ({ id, name, nickname });
-const ana = P(1, 'Ana Pop'), mihai = P(2, 'Mihai'), ioana = P(3, 'Ioana'), ana2 = P(4, 'Ana Marin'), dan = P(5, 'Dan'), stefan = P(6, 'Ștefan', 'Fane');
+const ana = P(1, 'Ana Pop'), mihai = P(2, 'Mihai'), ana2 = P(4, 'Ana Marin'), dan = P(5, 'Dan'), stefan = P(6, 'Ștefan', 'Fane');
 
 describe('dates', () => {
   it('reads birthdays people actually write', () => {
@@ -114,4 +114,31 @@ describe('notifications', () => {
     const b = { day: '2027-01-09', age: null, gifts: ['Chalk bag'], person: { id: 9, name: 'Sara' } };
     expect(planNotifications(src([], [b]), '2026-12-25', 2)[0]).toMatchObject({ day: '2027-01-02', body: 'You noted: Chalk bag.' });
   });
+});
+
+describe('who a note is kept with', () => {
+  const mihaiPop = P(7, 'Mihai Pop'), mihaiMarin = P(8, 'Mihai Marin'), will = P(9, 'Will');
+  const people = [ana, ana2, mihaiPop, mihaiMarin, will, dan];
+  const ids = (note: string) => clearlyNamed(note, people).map((p) => p.id).sort();
+  it('never guesses between two friends', () => {
+    expect(ids('Coffee with Ana and Dan')).toEqual([5]);
+    expect(ids('Coffee with Ana Pop and Dan')).toEqual([1, 5]);
+  });
+  it('does not let one friend’s surname decide another', () => {
+    expect(whoIsMeant('Mihai', 'Dinner with Ana Pop and Mihai', people)).toHaveLength(2);
+    expect(whoIsMeant('Mihai', 'Dinner with Mihai Marin. Mihai is well', people)).toEqual([mihaiMarin]);
+  });
+  it('knows words from names', () => {
+    expect(ids('Dan says it will rain')).toEqual([5]);
+    expect(ids('dan is well')).toEqual([5]);
+  });
+});
+
+it('matches names the way a microphone spells them', () => {
+  const erik = P(10, 'Erik'), filip = P(11, 'Filip'), annaB = P(12, 'Anna Berg');
+  expect(whoIsMeant('Anna', 'Dinner with Anna', [ana, dan])).toEqual([ana]);
+  expect(whoIsMeant('Eric', 'Eric called', [erik, dan])).toEqual([erik]);
+  expect(whoIsMeant('Philip', 'Philip called', [filip, dan])).toEqual([filip]);
+  expect(whoIsMeant('Anna', 'Dinner with Anna', [ana, annaB])).toEqual([annaB]);
+  expect(whoIsMeant('Dana', 'Dana called', [dan])).toEqual([]);
 });

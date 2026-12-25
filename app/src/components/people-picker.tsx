@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 
 import { allNames, byName } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -21,6 +21,8 @@ type Props = {
   /** One tap picks. `null` means the new friend. */
   onPick?: (id: number | null) => void;
   newName?: string;
+  /** Likely friends, listed before everyone else. */
+  likely?: number[];
   /** Or several can be ticked. */
   picked?: number[];
   onToggle?: (id: number) => void;
@@ -29,15 +31,29 @@ type Props = {
   extra?: React.ReactNode;
 };
 
-export const PeoplePicker = ({ title, onBack, onPick, newName, picked, onToggle, done, note, extra }: Props) => {
+export const PeoplePicker = ({ title, onBack, onPick, newName, likely, picked, onToggle, done, note, extra }: Props) => {
   const theme = useTheme();
   const [query, setQuery] = useState('');
+  // The phone's back button closes this list, not the page underneath it.
+  const goBack = useRef(onBack);
+  useEffect(() => {
+    goBack.current = onBack;
+  });
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      goBack.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
   const people = useLive(() => allNames().sort(byName));
   const q = plain(query.trim());
   const chosen = new Set(picked);
+  const [order] = useState(() => new Map((likely ?? picked ?? []).map((id, i) => [id, i])));
+  const rank = (id: number) => order.get(id) ?? Infinity;
   const shown = people
     .filter((p) => !q || plain(`${p.name} ${p.nickname ?? ''}`).split(/\s+/).some((w) => w.startsWith(q)) || plain(p.name).startsWith(q))
-    .sort((a, b) => (picked && !q ? Number(chosen.has(b.id)) - Number(chosen.has(a.id)) : 0));
+    .sort((a, b) => (q ? 0 : rank(a.id) < rank(b.id) ? -1 : rank(a.id) > rank(b.id) ? 1 : 0));
   return (
     <Screen>
       <TopBar onBack={onBack} />

@@ -7,7 +7,7 @@ import { Button, IconButton } from '@/components/button';
 import { Cushion } from '@/components/cushion';
 import { Input } from '@/components/input';
 import { Press } from '@/components/press';
-import { Card, Footer, Line, Screen, TopBar } from '@/components/screen';
+import { Card, Footer, Gone, Line, Screen, TopBar } from '@/components/screen';
 import { Text } from '@/components/text';
 import { deleteNote, fromNote, getNote, updateNote } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -25,7 +25,7 @@ export default function SavedNote() {
     return note && { note, ...fromNote(id) };
   }, [id]);
   const [draft, setDraft] = useState<string | null>(null);
-  if (!data) return <Screen><TopBar /></Screen>;
+  if (!data) return <Gone />;
   const { note, facts, reminders } = data;
   const found = [
     ...facts.map((f) => ({ key: `f${f.id}`, who: f.person, label: f.label ?? FIELD[f.field].label, value: f.value, open: () => router.push(`/fact?id=${f.id}`) })),

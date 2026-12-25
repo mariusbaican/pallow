@@ -45,8 +45,9 @@ const toPerson = <T extends Row>(r: T): Person & T =>
 
 /* ---- People ---- */
 
+/** The latest thing noted, but never health: the list is read with other people around. */
 const LINE = `
-  (SELECT f.value FROM facts f WHERE f.person_id = p.id AND f.replaced_at IS NULL ORDER BY f.updated_at DESC, f.id DESC LIMIT 1) AS line,
+  (SELECT f.value FROM facts f WHERE f.person_id = p.id AND f.replaced_at IS NULL AND f.field <> 'health' ORDER BY f.updated_at DESC, f.id DESC LIMIT 1) AS line,
   (SELECT max(n.created_at) FROM note_people np JOIN notes n ON n.id = np.note_id WHERE np.person_id = p.id) AS last_note`;
 
 export const listPeople = (sort: 'name' | 'recent' = 'name', groupId?: number | null): PersonLine[] =>
@@ -65,6 +66,15 @@ export const byName = (a: { name: string }, b: { name: string }) => {
 };
 
 export const allNames = () => all<{ id: number; name: string; nickname: string | null; cushion: string }>('SELECT id, name, nickname, cushion FROM people').map(toPerson) as Pick<Person, 'id' | 'name' | 'nickname' | 'cushion'>[];
+/** The friends you've written about most recently, first. */
+export const recentFirst = (ids: number[]): number[] =>
+  ids.length < 2
+    ? ids
+    : all<{ id: number }>(
+        `SELECT p.id FROM people p WHERE p.id IN (${ids.map(() => '?').join(', ')})
+         ORDER BY (SELECT max(n.created_at) FROM note_people np JOIN notes n ON n.id = np.note_id WHERE np.person_id = p.id) DESC, p.updated_at DESC`,
+        ...ids,
+      ).map((r) => r.id);
 export const countPeople = () => first<{ n: number }>('SELECT count(*) AS n FROM people')!.n;
 export const getPerson = (id: number): Person | null => {
   const r = first<Row>('SELECT * FROM people WHERE id = ?', id);
@@ -248,7 +258,10 @@ export const undoKeep = (r: Receipt) =>
 /* ---- Reminders and what's coming up ---- */
 
 export const addReminder = (personId: number, title: string, due: Day, noteId: number | null = null) =>
-  write(() => run('INSERT INTO reminders (person_id, title, due, note_id, created_at) VALUES (?, ?, ?, ?, ?)', personId, title.trim(), due, noteId, Date.now()).lastInsertRowId);
+  write(() => {
+    const same = openRemindersFor(personId).find((r) => r.due === due && plain(r.title) === plain(title.trim()));
+    return same?.id ?? run('INSERT INTO reminders (person_id, title, due, note_id, created_at) VALUES (?, ?, ?, ?, ?)', personId, title.trim(), due, noteId, Date.now()).lastInsertRowId;
+  });
 export const updateReminder = (id: number, title: string, due: Day) => write(() => run('UPDATE reminders SET title = ?, due = ? WHERE id = ?', title.trim(), due, id));
 export const setReminderDone = (id: number, done: boolean) => write(() => run('UPDATE reminders SET done_at = ? WHERE id = ?', done ? Date.now() : null, id));
 export const deleteReminder = (id: number) => write(() => run('DELETE FROM reminders WHERE id = ?', id));

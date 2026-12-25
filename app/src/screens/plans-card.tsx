@@ -18,14 +18,13 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** Up to two things worth having in mind before seeing someone: what to ask, then what's newest. */
 const inMind = (id: number) => {
   const ask = openRemindersFor(id).slice(0, 1).map((r) => r.title);
-  const facts = factsFor(id).filter((f) => f.field !== 'gift').sort((a, b) => b.updated_at - a.updated_at).map((f) => f.value);
+  const facts = factsFor(id).filter((f) => f.field !== 'gift' && f.field !== 'health').sort((a, b) => b.updated_at - a.updated_at).map((f) => f.value);
   return [...ask, ...facts].slice(0, 2);
 };
 
-const PlanRow = ({ plan }: { plan: Plan }) => {
+const PlanRow = ({ plan, over }: { plan: Plan; over: boolean }) => {
   const theme = useTheme();
   const router = useRouter();
-  const over = plan.end.getTime() < Date.now();
   const names = listNames(plan.people.slice(0, 3).map(firstName));
   const when = plan.allDay ? friendlyDay(plan.day) : `${friendlyDay(plan.day)}, ${two(plan.start.getHours())}:${two(plan.start.getMinutes())}`;
   return (
@@ -57,12 +56,12 @@ const PlanRow = ({ plan }: { plan: Plan }) => {
 export const PlansCard = () => {
   const theme = useTheme();
   const state = useSetting('calendar');
-  const [plans, setPlans] = useState<Plan[]>([]);
+  const [plans, setPlans] = useState<{ plan: Plan; over: boolean }[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       let here = true;
-      if (state === 'yes') plansWithFriends().then((p) => here && setPlans(p)).catch(() => here && setPlans([]));
+      if (state === 'yes') plansWithFriends().then((all) => here && setPlans(all.map((plan) => ({ plan, over: plan.end.getTime() < Date.now() })))).catch(() => here && setPlans([]));
       return () => {
         here = false;
       };
@@ -85,7 +84,7 @@ export const PlansCard = () => {
   return (
     <View style={{ gap: 10, paddingTop: 4 }}>
       <Text v="heading" style={{ paddingHorizontal: EDGE, paddingTop: 18 }}>Seeing people</Text>
-      {plans.slice(0, 4).map((p) => <PlanRow key={p.id} plan={p} />)}
+      {plans.slice(0, 4).map(({ plan, over }) => <PlanRow key={plan.id} plan={plan} over={over} />)}
     </View>
   );
 };

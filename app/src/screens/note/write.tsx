@@ -76,7 +76,7 @@ export const Write = ({ text, onText, onVoice, about, speak, busy, onClose, onNe
             editable={!busy && !speech.listening}
             multiline
             maxLength={MAX_NOTE}
-            placeholder={speech.listening ? 'Listening…' : person ? 'Started a new job, met at the market…' : 'Dinner with Ana. She started a new job, and her exam is on Tuesday…'}
+            placeholder={speech.listening ? 'Listening… Say it the way you’d tell another friend.' : person ? 'Started a new job, met at the market…' : 'Dinner with Ana. She started a new job, and her exam is on Tuesday…'}
             placeholderTextColor={theme.soft}
             accessibilityLabel={heading}
             selectionColor={theme.dark ? theme.butter : theme.sofa}

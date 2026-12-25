@@ -6,7 +6,7 @@ import { Button, IconButton } from '@/components/button';
 import { Cushion } from '@/components/cushion';
 import { Icon, type IconName } from '@/components/icon';
 import { Press } from '@/components/press';
-import { Card, Footer, Line, Screen, TopBar } from '@/components/screen';
+import { Card, Footer, Line, Gone, Screen, TopBar } from '@/components/screen';
 import { Text } from '@/components/text';
 import { countNotesFor, factsFor, getPerson, groupsFor, notesFor, openRemindersFor, pastFactsFor, setReminderDone, updatePerson, type Fact, type Note } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -36,7 +36,9 @@ const FactGroup = ({ label, facts, first }: { label: string; facts: Fact[]; firs
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const newest = [...facts].reverse();
-  const shown = open ? newest : newest.slice(0, FEW);
+  /** "1 more" takes as much room as simply showing it. */
+  const folds = facts.length > FEW + 1;
+  const shown = open || !folds ? newest : newest.slice(0, FEW);
   return (
     <>
       {first ? null : <Line />}
@@ -48,7 +50,7 @@ const FactGroup = ({ label, facts, first }: { label: string; facts: Fact[]; firs
               <Text v="strong">{f.value}</Text>
             </Press>
           ))}
-          {facts.length > FEW ? (
+          {folds ? (
             <Press row tint={theme.wash} onPress={() => setOpen(!open)} style={styles.value}>
               <Text v="small">{open ? 'Show fewer' : `${facts.length - FEW} more`}</Text>
             </Press>
@@ -100,10 +102,7 @@ export const PersonPage = ({ id }: { id: number }) => {
 
   if (!data) {
     return (
-      <Screen>
-        <TopBar />
-        <Text v="heading" center style={{ paddingTop: 80 }}>This friend isn’t here any more</Text>
-      </Screen>
+      <Gone />
     );
   }
   const { person, facts, past, notes, noteCount, reminders, groups } = data;

@@ -1,3 +1,4 @@
+/* eslint-disable import/first, @typescript-eslint/no-require-imports -- mocks have to come before what they replace */
 /** Runs the real SQL against Node's own SQLite. */
 jest.mock('expo-sqlite', () => ({
   openDatabaseSync: () => {
@@ -22,6 +23,12 @@ jest.mock('expo-sqlite', () => ({
     };
   },
 }));
+
+jest.mock('expo-document-picker', () => ({}));
+jest.mock('expo-sharing', () => ({}));
+jest.mock('expo-file-system', () => ({}));
+
+import { makeBackup, readBackup, restoreBackup } from '@/services/backup';
 
 import * as q from './queries';
 import { all } from './client';
@@ -128,4 +135,47 @@ it('stays quick with 500 friends and 300 notes on one', () => {
   expect(q.listPeople()).toHaveLength(500);
   expect(q.searchPeople('sailing')).toHaveLength(1);
   expect(performance.now() - t).toBeLessThan(400);
+});
+
+it('does not add the same open reminder twice', () => {
+  const id = q.addPerson({ name: 'Ana' });
+  expect(q.addReminder(id, 'Ask about the exam', '2027-01-01')).toBe(q.addReminder(id, 'ask about the exam', '2027-01-01'));
+  q.addReminder(id, 'Ask about the exam', '2027-01-02');
+  expect(q.openRemindersFor(id)).toHaveLength(2);
+});
+
+it('never shows health on the list', () => {
+  const id = q.addPerson({ name: 'Ana' });
+  q.addFact(id, 'job', 'Vet');
+  q.addFact(id, 'health', 'Knee surgery');
+  expect(q.listPeople()[0].line).toBe('Vet');
+});
+
+it('saves a copy and brings back exactly the same thing', () => {
+  const g = q.addGroup('Climbing');
+  const receipt = q.keepNote({ body: 'Ana got a dog', voice: true }, [{ personId: null, newName: 'Ana', items: [{ kind: 'fact', field: 'pet', value: 'A dog', date: null, birthday: null }] }]);
+  const ana = receipt.people[0].id;
+  q.setGroups(ana, [g]);
+  q.addFact(ana, 'job', 'Waiter');
+  q.addFact(ana, 'job', 'Vet');
+  q.addReminder(ana, 'Call', '2027-01-01');
+  q.setSetting('welcomed', 'yes');
+  const { saved, ...copy } = makeBackup();
+  const text = JSON.stringify({ saved, ...copy });
+  q.addPerson({ name: 'Someone added later' });
+  restoreBackup(readBackup(text)!);
+  const { saved: _, ...after } = makeBackup();
+  expect(after).toEqual(copy);
+  expect(q.getSetting('welcomed')).toBe('yes');
+  expect(q.searchPeople('dog')).toHaveLength(1);
+});
+
+it('refuses files that are not a copy, and leaves everything alone when one is damaged', () => {
+  expect(readBackup('hello')).toBeNull();
+  expect(readBackup('{"app":"pallow","version":1}')).toBeNull();
+  q.addPerson({ name: 'Ana' });
+  const broken = makeBackup();
+  broken.facts = [{ id: 1, person_id: 999, field: 'job', value: 'Vet', created_at: 1, updated_at: 1 }];
+  expect(() => restoreBackup(broken)).toThrow();
+  expect(q.listPeople().map((p) => p.name)).toEqual(['Ana']);
 });

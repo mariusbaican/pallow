@@ -6,7 +6,7 @@ import { Screen } from '@/components/screen';
 import { addNote, getNote, keepNote, linkNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
 import { write } from '@/db/client';
 import { useSetting } from '@/hooks/use-live';
-import { allowNotifications } from '@/services/notify';
+import { offerNotifications } from '@/services/notify';
 import { hasServer, sortNote } from '@/services/sorter';
 import type { CheckGroup } from '@/utils/resolve';
 
@@ -20,7 +20,7 @@ type Step =
   | { at: 'write'; busy: boolean }
   | { at: 'ask' }
   | { at: 'check'; groups: CheckGroup[]; mentioned: number[] }
-  | { at: 'people'; mentioned: number[]; why: 'offline' | 'busy' | 'off' }
+  | { at: 'people'; mentioned: number[]; likely: number[]; why: 'offline' | 'busy' | 'off' }
   | { at: 'saved'; receipt: Receipt; waiting: boolean };
 
 /**
@@ -34,9 +34,15 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
   const [voice, setVoice] = useState(false);
   const [step, setStep] = useState<Step>({ at: 'write', busy: false });
   const request = useRef<AbortController | null>(null);
+  /** Something kept has a date, so notifications are worth offering, once the sofa moment is over. */
+  const dated = useRef(false);
   const note = text.trim();
 
-  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+    if (dated.current) setTimeout(() => void offerNotifications().catch(() => {}), 500);
+  };
 
   const sort = async () => {
     request.current?.abort();
@@ -46,7 +52,7 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
     const result = await sortNote(note, about, mine.signal);
     if (mine.signal.aborted) return;
     if (result.ok) setStep({ at: 'check', groups: result.groups, mentioned: result.mentioned });
-    else setStep({ at: 'people', mentioned: result.mentioned, why: result.why });
+    else setStep({ at: 'people', mentioned: result.mentioned, likely: result.likely, why: result.why });
   };
 
   const next = () => (hasServer && ai === null ? setStep({ at: 'ask' }) : void sort());
@@ -54,7 +60,7 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
   const keep = (groups: KeepGroup[], alsoAbout: number[]) => {
     const receipt = keepNote({ body: note, voice, waitingId }, groups, alsoAbout);
     setStep({ at: 'saved', receipt, waiting: false });
-    if (groups.some((g) => g.items.some((i) => i.kind === 'reminder' || i.birthday))) void allowNotifications().catch(() => {});
+    dated.current = groups.some((g) => g.items.some((i) => i.kind === 'reminder' || i.birthday));
   };
 
   const keepForLater = (people: number[], waiting: boolean) => {
@@ -112,7 +118,7 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
       ) : step.at === 'check' ? (
         <Check note={note} groups={step.groups} mentioned={step.mentioned} onBack={back} onKeep={keep} />
       ) : step.at === 'people' ? (
-        <ChoosePeople why={step.why} mentioned={step.mentioned} onBack={back} onRetry={step.why === 'off' ? undefined : () => void sort()} onKeep={keepForLater} />
+        <ChoosePeople why={step.why} mentioned={step.mentioned} likely={step.likely} onBack={back} onRetry={step.why === 'off' ? undefined : () => void sort()} onKeep={keepForLater} />
       ) : (
         <Saved
           receipt={step.receipt}
@@ -121,6 +127,7 @@ export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; sp
           onAnother={() => router.replace('/note')}
           onUndo={() => {
             undoKeep(step.receipt);
+            dated.current = false;
             setStep({ at: 'write', busy: false });
           }}
         />

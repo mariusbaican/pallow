@@ -10,11 +10,14 @@ import { PeoplePicker } from '@/components/people-picker';
 import { Press } from '@/components/press';
 import { Card, Footer, Line, TopBar } from '@/components/screen';
 import { Text } from '@/components/text';
-import { factsFor, getPerson, type KeepGroup } from '@/db/queries';
+import { factsFor, getPerson, recentFirst, type KeepGroup } from '@/db/queries';
 import { EDGE, useTheme } from '@/theme';
 import { formatBirthday, onDay, parseBirthday } from '@/utils/dates';
 import { FIELD } from '@/utils/fields';
 import type { CheckGroup, CheckItem } from '@/utils/resolve';
+
+/** More friends than this with one name, and the rest are a tap away in the full list. */
+const FEW = 5;
 
 type Props = { note: string; groups: CheckGroup[]; mentioned: number[]; onBack: () => void; onKeep: (groups: KeepGroup[], alsoAbout: number[]) => void };
 
@@ -63,7 +66,7 @@ const ItemRow = ({ item, was, onToggle, onChange }: { item: CheckItem; was: stri
 };
 
 export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props) => {
-  const [groups, setGroups] = useState(found);
+  const [groups, setGroups] = useState(() => found.map((g) => ({ ...g, options: recentFirst(g.options) })));
   const [choosing, setChoosing] = useState<string | null>(null);
   const change = (key: string, fn: (g: CheckGroup) => CheckGroup) => setGroups((all) => all.map((g) => (g.key === key ? fn(g) : g)));
   const changeItem = (key: string, item: string, fn: (i: CheckItem) => CheckItem) => change(key, (g) => ({ ...g, items: g.items.map((i) => (i.key === item ? fn(i) : i)) }));
@@ -72,7 +75,7 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
   const count = kept.reduce((n, g) => n + g.items.filter((i) => i.on).length, 0);
   const unsure = kept.filter((g) => !g.personId && !g.isNew);
   // Friends the note names without anything new still get the note itself, unless the name was unclear.
-  const inGroups = new Set(groups.flatMap((g) => [...(g.personId ? [g.personId] : []), ...g.options]));
+  const inGroups = new Set([...found, ...groups].flatMap((g) => [...(g.personId ? [g.personId] : []), ...g.options]));
   const alsoAbout = mentioned.filter((id) => !inGroups.has(id));
 
   const words = ['', 'this', 'both', 'all three', 'all four', 'all five', 'all six'];
@@ -95,6 +98,7 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
       <PeoplePicker
         title={`Who is ${picking.name}?`}
         newName={picking.name}
+        likely={picking.options}
         onBack={() => setChoosing(null)}
         onPick={(id) => {
           change(picking.key, (g) => ({ ...g, personId: id, isNew: id === null }));
@@ -122,25 +126,26 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
             };
             return (
               <Card key={g.key}>
-                <Press onPress={() => setChoosing(g.key)} accessibilityLabel={`${person?.name ?? g.name}. Change who this is about`} style={styles.head}>
-                  {person ? <Cushion name={person.name} design={person.cushion} size={46} /> : null}
-                  <View style={{ flex: 1 }}>
-                    <Text v="heading" accessibilityRole="none">{person?.name ?? g.name}</Text>
-                    {g.isNew ? <Text v="small">New friend</Text> : null}
-                  </View>
-                  {g.options.length && !person && !g.isNew ? null : <Text v="small">Change</Text>}
-                </Press>
-                {g.options.length && !g.isNew ? (
+                {person || g.isNew || !g.options.length ? (
+                  <Press onPress={() => setChoosing(g.key)} accessibilityLabel={`${person?.name ?? g.name}. Change who this is about`} style={styles.head}>
+                    {person ? <Cushion name={person.name} design={person.cushion} size={46} /> : null}
+                    <View style={{ flex: 1 }}>
+                      <Text v="heading" accessibilityRole="none">{person?.name ?? g.name}</Text>
+                      {g.isNew ? <Text v="small">New friend</Text> : null}
+                    </View>
+                    <Text v="small">Change</Text>
+                  </Press>
+                ) : (
                   <View style={styles.which}>
-                    <Text v="strong">Which {g.name}?</Text>
+                    <Text v="heading">Which {g.name}?</Text>
                     <View style={styles.chips}>
-                      {g.options.map((id) => (
-                        <Chip key={id} title={getPerson(id)?.name ?? ''} on={g.personId === id} onPress={() => change(g.key, (x) => ({ ...x, personId: id }))} />
+                      {g.options.slice(0, FEW).map((id) => (
+                        <Chip key={id} title={getPerson(id)?.name ?? ''} onPress={() => change(g.key, (x) => ({ ...x, personId: id }))} />
                       ))}
                       <Chip title="Someone else" onPress={() => setChoosing(g.key)} />
                     </View>
                   </View>
-                ) : null}
+                )}
                 {g.items.map((i) => (
                   <View key={i.key}>
                     <Line inset={62} />
@@ -175,7 +180,7 @@ export const Check = ({ note, groups: found, mentioned, onBack, onKeep }: Props)
 const styles = StyleSheet.create({
   page: { paddingHorizontal: EDGE, paddingBottom: 24, gap: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12, minHeight: 64 },
-  which: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
+  which: { padding: 16, gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   item: { flexDirection: 'row', alignItems: 'stretch' },
   toggle: { flex: 1, flexDirection: 'row', gap: 14, alignItems: 'center', paddingLeft: 18, paddingVertical: 11, minHeight: 60 },

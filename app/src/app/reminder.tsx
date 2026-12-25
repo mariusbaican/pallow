@@ -1,4 +1,4 @@
-import DateTimePicker from '@expo/ui/community/datetime-picker';
+import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -11,10 +11,10 @@ import { Icon } from '@/components/icon';
 import { Input } from '@/components/input';
 import { PeoplePicker } from '@/components/people-picker';
 import { Press } from '@/components/press';
-import { Card, Footer, Screen, TopBar } from '@/components/screen';
+import { Card, Footer, Gone, Screen, TopBar } from '@/components/screen';
 import { Text } from '@/components/text';
 import { addReminder, deleteReminder, getPerson, getReminder, setReminderDone, updateReminder } from '@/db/queries';
-import { allowNotifications } from '@/services/notify';
+import { offerNotifications } from '@/services/notify';
 import { EDGE, useTheme } from '@/theme';
 import { addDays, formatDay, fromDay, inDays, toDay, today, weekday } from '@/utils/dates';
 
@@ -30,15 +30,16 @@ export default function ReminderScreen() {
   const [calendar, setCalendar] = useState(false);
   const person = personId ? getPerson(personId) : null;
 
+  if (params.id && !saved) return <Gone />;
   if (picking || (!person && !saved)) {
     return <PeoplePicker title="Who is it about?" onBack={() => (picking ? setPicking(false) : router.back())} onPick={(id) => { setPersonId(id); setPicking(false); }} />;
   }
-  if (!person) return <Screen><TopBar close /></Screen>;
+  if (!person) return <Gone />;
 
   const save = () => {
     if (saved) updateReminder(saved.id, title, due);
     else addReminder(person.id, title, due);
-    void allowNotifications().catch(() => {});
+    void offerNotifications().catch(() => {});
     router.back();
   };
   const now = today();

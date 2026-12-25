@@ -19,7 +19,7 @@ export const useSpeech = (onText: (text: string, final: boolean) => void) => {
     setLevel(0);
     wanted.current = false;
   });
-  useSpeechRecognitionEvent('result', (e) => onText(e.results[0]?.transcript ?? '', e.isFinal));
+  useSpeechRecognitionEvent('result', (e) => onText((e.results[0]?.transcript ?? '').replace(/\s+/g, ' ').trim(), e.isFinal));
   useSpeechRecognitionEvent('volumechange', (e) => setLevel(Math.max(0, Math.min(1, (e.value + 2) / 12))));
   useSpeechRecognitionEvent('error', (e) => {
     setListening(false);

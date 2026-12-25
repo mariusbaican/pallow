@@ -1,7 +1,7 @@
 import { Contact, ContactField } from 'expo-contacts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { Button, IconButton } from '@/components/button';
@@ -9,11 +9,11 @@ import { Chip } from '@/components/chip';
 import { Cushion } from '@/components/cushion';
 import { Input } from '@/components/input';
 import { Press } from '@/components/press';
-import { Footer, Screen, TopBar } from '@/components/screen';
+import { Footer, Gone, Screen, TopBar } from '@/components/screen';
 import { Text } from '@/components/text';
 import { addGroup, addPerson, allNames, deletePerson, getPerson, groupsFor, listGroups, setGroups, updatePerson } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
-import { allowNotifications } from '@/services/notify';
+import { offerNotifications } from '@/services/notify';
 import { EDGE, useTheme } from '@/theme';
 import { CUSHION_NAMES } from '@/utils/cushions';
 import { daysInMonth, monthName, type Birthday } from '@/utils/dates';
@@ -39,6 +39,7 @@ export default function EditPerson() {
   const [all, setAll] = useState(false);
   const groups = useLive(listGroups);
 
+  if (id && !start) return <Gone />;
   const d = Number(day);
   const y = Number(year);
   const dateProblem =
@@ -53,6 +54,10 @@ export default function EditPerson() {
     try {
       const contact = await Contact.presentPicker();
       if (!contact) return;
+      // Android shows its picker freely, but only hands over the details with permission. Reading is all we ask for.
+      if (Platform.OS === 'android' && (await PermissionsAndroid.request('android.permission.READ_CONTACTS')) !== 'granted') {
+        return Alert.alert('Contacts are off', 'Allow contacts in your phone’s settings to pick someone, or type their name instead.');
+      }
       const c = await contact.getDetails([ContactField.GIVEN_NAME, ContactField.FAMILY_NAME, ContactField.PHONES, ContactField.DATES]).catch(() => null) as any;
       const full = c ? [c.givenName, c.familyName].filter(Boolean).join(' ') : await contact.getFullName();
       if (full) setName(full);
@@ -65,7 +70,7 @@ export default function EditPerson() {
         setYear(b.year ? String(b.year) : '');
       }
     } catch {
-      Alert.alert('Couldn’t read that contact', 'You can type their name instead, or allow contacts in your phone’s settings.');
+      Alert.alert('Couldn’t read that contact', 'You can type their name instead.');
     }
   };
 
@@ -82,7 +87,7 @@ export default function EditPerson() {
     const pid = id ?? addPerson(input);
     if (id) updatePerson(id, input);
     setGroups(pid, mine);
-    if (birthday) void allowNotifications().catch(() => {});
+    if (birthday) void offerNotifications().catch(() => {});
     if (id) router.back();
     else router.replace(`/person/${pid}`);
   };
@@ -108,16 +113,16 @@ export default function EditPerson() {
 
           <View style={{ gap: 10 }}>
             <Text v="small">Birthday</Text>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}><Input value={day} onChangeText={(t) => setDay(digits(t, 2))} keyboardType="number-pad" placeholder="Day" accessibilityLabel="Birthday, day" /></View>
-              <View style={{ flex: 1.4 }}><Input value={year} onChangeText={(t) => setYear(digits(t, 4))} keyboardType="number-pad" placeholder="Year, if you know" accessibilityLabel="Birthday, year, optional" /></View>
-            </View>
             <View style={styles.months}>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <Press key={m} accessibilityLabel={monthName(m)} accessibilityState={{ selected: month === m }} onPress={() => setMonth(month === m ? null : m)} style={[styles.month, { backgroundColor: month === m ? theme.primary : theme.wash }]}>
                   <Text v="small" maxFontSizeMultiplier={1.2} color={month === m ? 'onPrimary' : 'ink'}>{monthName(m).slice(0, 3)}</Text>
                 </Press>
               ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}><Input value={day} onChangeText={(t) => setDay(digits(t, 2))} keyboardType="number-pad" placeholder="Day" accessibilityLabel="Birthday, day" /></View>
+              <View style={{ flex: 1.4 }}><Input value={year} onChangeText={(t) => setYear(digits(t, 4))} keyboardType="number-pad" placeholder="Year, if you know" accessibilityLabel="Birthday, year, optional" /></View>
             </View>
             {dateProblem ? <Text v="small" color="danger">{dateProblem}</Text> : null}
           </View>

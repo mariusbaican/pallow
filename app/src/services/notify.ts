@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { onChange } from '@/db/client';
@@ -15,12 +16,17 @@ Notifications.setNotificationHandler({
 /** Asked for when the first reminder is saved, never at the start. */
 export const allowNotifications = async (): Promise<boolean> => {
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Birthdays and reminders', importance: Notifications.AndroidImportance.DEFAULT, sound: null, vibrationPattern: null });
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Birthdays and reminders', importance: AndroidImportance.DEFAULT, sound: null, vibrationPattern: null });
   }
   const now = await Notifications.getPermissionsAsync();
   const { granted } = now.granted ? now : await Notifications.requestPermissionsAsync();
   setSetting('notify', granted ? 'yes' : 'no');
   return granted;
+};
+
+/** For moments that need notifications. Someone who already said no isn't asked again; Settings has the switch. */
+export const offerNotifications = async () => {
+  if (getSetting('notify') === null) await allowNotifications();
 };
 
 export const notifyHour = () => Number(getSetting('notify-hour') ?? 10);
