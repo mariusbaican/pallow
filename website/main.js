@@ -466,6 +466,48 @@ const makeRoom = (stage, { closed = false, onMess = () => {} } = {}) => {
   });
 }
 
+/* ---------- Questions: opening one closes the last ---------- */
+
+{
+  const asks = $$('.questions details'), moves = new Map();
+  let current = null;
+  const turn = (d, open) => {
+    const p = $('p', d), from = d.offsetHeight, seen = d.open ? getComputedStyle(p).opacity : 0;
+    moves.get(d)?.forEach((m) => m.cancel());
+    d.open = open;
+    const to = d.offsetHeight;
+    if (calm.matches || from === to) return void d.classList.remove('moving', 'closing');
+    // The answer has to stay in the page until it has folded away.
+    d.open = true;
+    d.classList.add('moving');
+    d.classList.toggle('closing', !open);
+    const how = { duration: 280, easing: OUT, fill: 'forwards' };
+    const fold = d.animate([{ height: `${from}px` }, { height: `${to}px` }], how);
+    const text = p.animate([{ opacity: seen }, { opacity: open ? 1 : 0 }], how);
+    moves.set(d, [fold, text]);
+    fold.onfinish = () => {
+      d.open = open;
+      d.classList.remove('moving', 'closing');
+      fold.cancel();
+      text.cancel();
+      moves.delete(d);
+    };
+  };
+  const ask = (d) => {
+    const last = current;
+    current = d === last ? null : d;
+    if (last) turn(last, false);
+    if (current) turn(current, true);
+  };
+  asks.forEach((d) => {
+    // Without this file the browser keeps one open by itself, but it closes the last one with a jump.
+    d.removeAttribute('name');
+    $('summary', d).addEventListener('click', (e) => { e.preventDefault(); ask(d); });
+    // The browser opens one by itself when you search the page for a word in it.
+    d.addEventListener('toggle', () => { if (d.open && d !== current && !d.classList.contains('closing')) ask(d); });
+  });
+}
+
 /* ---------- The evening ---------- */
 
 {
