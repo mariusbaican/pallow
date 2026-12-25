@@ -38,7 +38,7 @@ a:hover { text-decoration-thickness: .14em; }
 /* Top */
 .soon { position: relative; background: var(--indigo); color: #fff; font-weight: 600; font-size: 1rem; line-height: 1.35; text-align: center; text-wrap: balance; padding: 11px var(--edge) 19px; }
 .soon::after { content: ''; position: absolute; left: 0; right: 0; bottom: 7px; height: 3px; background: repeating-linear-gradient(90deg, var(--yellow) 0 12px, transparent 12px 21px); }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 8px var(--edge); background: var(--yellow); position: relative; transition: transform .48s var(--out), background-color .2s; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 8px var(--edge); background: var(--yellow); position: relative; transition: transform .48s var(--out), box-shadow .3s, background-color .2s; }
 .logo { padding: 6px 0; }
 .top nav { display: flex; gap: clamp(18px, 3vw, 36px); }
 .top nav a { font-size: min(1em, 6.5vw); }
@@ -53,8 +53,8 @@ a:hover { text-decoration-thickness: .14em; }
 .top.follow::after { opacity: 1; }
 .top.follow .btn { opacity: 1; visibility: visible; }
 .top.follow nav { transform: translateX(calc(-1 * var(--btn, 0px) - clamp(18px, 3vw, 36px))); }
-/* Leaves quickly, comes back gently. */
-.top.away { transform: translateY(-110%); box-shadow: none; transition-duration: .26s, .2s; }
+/* It leaves from standing still, so it has to pick up speed first or it looks like it snaps away. */
+.top.away { transform: translateY(-110%); box-shadow: 0 6px 20px rgb(32 35 79 / 0); transition-duration: .42s, .42s, .2s; transition-timing-function: cubic-bezier(.45, 0, .25, 1), ease, ease; }
 .top:has(:focus-visible) { transform: none; }
 
 /* The card that takes an email address */
