@@ -187,7 +187,7 @@ export const PersonPage = ({ id }: { id: number }) => {
           </>
         }
       />
-      <Scroll contentContainerStyle={styles.page}>
+      <Scroll contentContainerStyle={[styles.page, isBirthday && styles.hatRoom]}>
         <View style={styles.who}>
           <Animated.View style={pop}>
             <Squish feathers>
@@ -267,7 +267,9 @@ export const PersonPage = ({ id }: { id: number }) => {
 };
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: EDGE, paddingTop: 4, paddingBottom: 24, gap: 20 },
+  // The space on top is for the cushion's hop, and on a birthday for the hat.
+  page: { paddingHorizontal: EDGE, paddingTop: 14, paddingBottom: 24, gap: 20 },
+  hatRoom: { paddingTop: 30 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   ahead: { borderRadius: 18, flexDirection: 'row', alignItems: 'center' },
   aheadMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 16, paddingVertical: 12, minHeight: 60 },
