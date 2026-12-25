@@ -420,26 +420,37 @@ const makeRoom = (stage, { closed = false, onMess = () => {} } = {}) => {
 /* ---------- Finding someone ---------- */
 
 {
+  // After the bar: other words that should find it too.
   const KEPT = {
-    Ana: ['Loves anything with miso', 'Started at an architecture studio'], Mihai: ['Has a beagle, Pixel', 'Can’t stand coriander'], Ioana: ['Loved the book fair', 'Learning the cello'], Tom: ['Two cats, Miso and Tofu', 'Moved to Lisbon', 'Likes good olive oil'],
-    Ben: ['Baby due in April'], Yuki: ['Allergic to walnuts', 'Grows tomatoes on the balcony'], Matei: ['Plays bass in a band'], Sofia: ['Moving to Lisbon in spring'], Priya: ['Her daughter is called Mira'], Clara: ['Goes on long trail runs'],
-    Hugo: ['Learning Romanian'], Noah: ['Has my tent'], Elena: ['Runs a bakery'], Irina: ['Night shifts at the hospital'], Luca: ['Birthday on 3 May'], Zoe: ['Drives an old blue Skoda'],
-    Omar: ['Would love a beagle one day'], Maya: ['Teaches maths'], Felix: ['Climbs on Tuesdays'], Nadia: ['Oat milk, always'], Paul: ['Builds model trains'], Leila: ['Saving for a trip to Japan'], Oscar: ['Vegetarian since last year'], Vera: ['Anything for the garden'],
+    Ana: ['Loves anything with miso|food japanese', 'Started at an architecture studio|job work architect'], Mihai: ['Has a beagle, Pixel|dogs puppy pets animals', 'Can’t stand coriander|food hates dislikes'],
+    Ioana: ['Loved the book fair|reading', 'Learning the cello|music instrument'], Tom: ['Two cats, Miso and Tofu|kitten pets animals', 'Moved to Lisbon|lives portugal', 'Likes good olive oil|food'],
+    Ben: ['Baby due in April|kids children pregnant'], Yuki: ['Allergic to walnuts|allergy nuts food', 'Grows tomatoes on the balcony|garden plants'], Matei: ['Plays bass in a band|music instrument'],
+    Sofia: ['Moving to Lisbon in spring|portugal'], Priya: ['Her daughter is called Mira|kids children'], Clara: ['Long runs with her labrador|dogs puppy pets animals running sport'],
+    Hugo: ['Learning Romanian|language'], Noah: ['Has my tent|borrowed lent camping'], Elena: ['Runs a bakery|job work baker bread'], Irina: ['Night shifts at the hospital|job work nurse doctor'],
+    Luca: ['Birthday on 3 May'], Zoe: ['Drives an old blue Skoda|cars'], Omar: ['Would love a beagle one day|dogs puppy pets animals'], Maya: ['Teaches maths|job work teacher school'],
+    Felix: ['Climbs on Tuesdays|climbing sport', 'Adopted a poodle, Biscuit|dogs puppy pets animals'], Nadia: ['Oat milk, always|coffee drink'], Paul: ['Builds model trains|hobby'],
+    Leila: ['Saving for a trip to Japan|travel holiday'], Oscar: ['Vegetarian since last year|food'], Vera: ['Anything for the garden|plants flowers gift'],
   };
   const many = $('.many'), input = $('#find'), found = $('.found'), shelf = $$('.shelf .cushion');
   const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'");
   const look = () => {
-    const q = plain(input.value.trim());
+    const words = plain(input.value).split(/\s+/).filter(Boolean), q = words.join(' ');
     many.classList.toggle('searching', !!q);
-    const hits = !q ? [] : shelf.flatMap((c) => { const name = c.textContent.trim(), line = [name, ...KEPT[name]].find((l) => plain(l).includes(q)); return line ? [[c, name, line === name ? KEPT[name][0] : line]] : []; });
+    const hits = !q ? [] : shelf.flatMap((c) => {
+      const name = c.textContent.trim(), facts = KEPT[name].map((f) => f.split('|'));
+      if (plain(name).includes(q)) return [[c, name, facts[0][0], 0]];
+      const exact = facts.find(([line]) => plain(line).includes(q));
+      const line = exact ?? facts.find(([text, also = '']) => words.every((w) => plain(text).includes(w) || also.split(' ').some((a) => a.startsWith(w))));
+      return line ? [[c, name, line[0], exact ? 0 : 1]] : [];
+    }).sort((a, b) => a[3] - b[3]);
     shelf.forEach((c) => c.classList.toggle('hit', hits.some(([h]) => h === c)));
-    found.replaceChildren(...hits.slice(0, 3).map(([c, name, line]) => {
+    found.replaceChildren(...hits.slice(0, hits.length > 4 ? 3 : 4).map(([c, name, line]) => {
       const p = document.createElement('p');
       p.innerHTML = `<span class="cushion"><img src="${$('img', c).src}" alt="" width="360" height="324"></span><span><strong>${name}</strong><span>${line}</span></span>`;
       return p;
     }));
     if (q && !hits.length) { const p = document.createElement('p'); p.textContent = `Nothing about “${input.value.trim()}” yet.`; found.append(p); }
-    if (hits.length > 3) { const p = document.createElement('p'); p.textContent = `and ${hits.length - 3} more`; found.append(p); }
+    if (hits.length > 4) { const p = document.createElement('p'); p.textContent = `and ${hits.length - 3} more`; found.append(p); }
   };
   input.addEventListener('input', look);
   $$('.chips button').forEach((b) => b.addEventListener('click', () => { input.value = b.textContent; look(); }));

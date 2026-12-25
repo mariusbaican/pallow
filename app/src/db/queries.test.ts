@@ -58,6 +58,28 @@ it('finds friends by anything saved, ignoring accents and filler words', () => {
   expect(q.searchPeople('"; DROP')).toEqual([]);
 });
 
+it('finds every kind of dog when you look for a dog, the word itself first', () => {
+  const mihai = q.addPerson({ name: 'Mihai' });
+  const clara = q.addPerson({ name: 'Clara' });
+  const omar = q.addPerson({ name: 'Omar' });
+  const tom = q.addPerson({ name: 'Tom' });
+  const kitty = q.addPerson({ name: 'Kitty' });
+  q.addFact(mihai, 'pet', 'Pixel, a beagle');
+  q.addFact(clara, 'pet', 'An old dog called Bruno');
+  q.addNote('Omar is getting a labrador in Lisbon', [omar]);
+  q.addFact(tom, 'pet', 'Two cats');
+  const who = (text: string) => q.searchPeople(text).map((h) => h.person.id);
+  expect(who('dog')).toEqual([clara, mihai, omar]);
+  expect(who('Who has dogs?')).toHaveLength(3);
+  expect(who('puppy')).toHaveLength(3);
+  expect(who('dog lisbon')).toEqual([omar]);
+  expect(who('beagle')).toEqual([mihai]);
+  expect(who('pets').sort()).toEqual([mihai, clara, omar, tom].sort());
+  expect(who('cat')).toEqual([tom]);
+  expect(who('kitty')[0]).toBe(kitty);
+  expect(q.notesFor(omar, { query: 'dog' })).toHaveLength(1);
+});
+
 it('replaces single facts, keeps the old one, and skips repeats', () => {
   const id = q.addPerson({ name: 'Ana' });
   q.addFact(id, 'job', 'Waiter');

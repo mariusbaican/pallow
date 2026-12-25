@@ -206,7 +206,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .chips button { border: 0; cursor: pointer; font: 600 1rem/1.2 Figtree, sans-serif; color: #fff; background: var(--sofa); border-radius: 14px; padding: 13px 16px; transition: background-color .15s, transform .15s var(--out); }
 .chips button:active { transform: scale(.97); }
-.found { margin-top: 16px; min-height: 236px; }
+.found { margin-top: 16px; min-height: 264px; }
 .found p { display: flex; align-items: center; gap: 14px; padding: 5px 0; line-height: 1.3; }
 .found .cushion { --w: 56px; } .found .cushion b { display: none; }
 .found strong, .found span span { display: block; }

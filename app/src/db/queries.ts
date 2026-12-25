@@ -2,6 +2,7 @@ import { CUSHION_NAMES, isCushion, type CushionName } from '@/utils/cushions';
 import { addDays, daysBetween, nextBirthday, today, turningAge, type Birthday, type Day } from '@/utils/dates';
 import { FIELD, FIELDS, PRIVATE, type Field } from '@/utils/fields';
 import { plain } from '@/utils/names';
+import { related } from '@/utils/related';
 import type { KeepGroup } from '@/utils/settle';
 
 import { all, first, run, write } from './client';
@@ -333,13 +334,17 @@ export const setGroups = (personId: number, groupIds: number[]) =>
 
 const FILLER = new Set('who whos has have had is are was the a an of my in on at to for with and or does do did what whats which whose when where that this their his her s'.split(' '));
 
-/** "Who has the beagle?" → beagle*. Every remaining word must match, by its beginning. */
-export const ftsQuery = (text: string): string | null => {
+const searchWords = (text: string): string[] => {
   const tokens: string[] = plain(text).match(/[\p{L}\p{N}]+/gu) ?? [];
   const useful = tokens.filter((t) => !FILLER.has(t));
-  const list = (useful.length ? useful : tokens).slice(0, 8);
-  return list.length ? list.map((t) => `"${t}"*`).join(' ') : null;
+  return (useful.length ? useful : tokens).slice(0, 8);
 };
+const exactly = (word: string) => `"${word}"*`;
+/** dog → dog*, or any kind of dog. */
+const widely = (word: string) => `(${[exactly(word), ...related(word).map((w) => `"${w}"`)].join(' OR ')})`;
+
+/** "Who has the dog?" → dog*, or beagle, or poodle… Every remaining word must match, by its beginning. */
+export const ftsQuery = (text: string): string | null => searchWords(text).map(widely).join(' AND ') || null;
 
 const synonyms = (text: string): Field[] => {
   const tokens: string[] = plain(text).match(/[\p{L}]+/gu) ?? [];
@@ -348,10 +353,10 @@ const synonyms = (text: string): Field[] => {
 
 export type Hit = { person: Person; kind: 'name' | 'fact' | 'note' | 'reminder'; text: string; label: string | null };
 
-/** One line per friend: the best reason they match. Names first, then facts, then notes. */
+/** One line per friend: the best reason they match. The words typed come before related ones; then names, facts and notes. */
 export const searchPeople = (text: string, limit = 60): Hit[] => {
-  const q = ftsQuery(text);
-  if (!q) return [];
+  const words = searchWords(text);
+  if (!words.length) return [];
   const find = (match: string) =>
     all<Row>(
       `SELECT s.person_id, s.kind, s.label, s.body, snippet(search, 0, '', '', '…', 14) AS snip, bm25(search) AS score
@@ -359,14 +364,19 @@ export const searchPeople = (text: string, limit = 60): Hit[] => {
        WHERE search MATCH ? AND (s.kind <> 'fact' OR f.replaced_at IS NULL) ORDER BY score LIMIT 600`,
       match,
     );
-  let rows = find(q);
-  if (!rows.length && q.includes(' ')) rows = find(q.split(' ').join(' OR '));
+  const rank = { name: 0, fact: 1, reminder: 2, note: 3 } as Record<string, number>;
+  const inOrder = (list: Row[]) => list.sort((a, b) => rank[a.kind] - rank[b.kind] || a.score - b.score);
+  // Someone called Kitty isn't a cat, so related words don't look at names.
+  const search = (join: string) => {
+    const exact = inOrder(find(words.map(exactly).join(join)));
+    return words.some((w) => related(w).length) ? [...exact, ...inOrder(find(words.map(widely).join(join)).filter((r) => r.kind !== 'name'))] : exact;
+  };
+  let rows = search(' AND ');
+  if (!rows.length && words.length > 1) rows = search(' OR ');
   if (!rows.length) {
     const fields = synonyms(text);
     if (fields.length) rows = all<Row>(`SELECT person_id, 'fact' AS kind, field AS label, value AS snip, 0 AS score FROM facts WHERE replaced_at IS NULL AND field IN (${fields.map(() => '?').join(',')}) LIMIT 200`, ...fields);
   }
-  const rank = { name: 0, fact: 1, reminder: 2, note: 3 } as Record<string, number>;
-  rows.sort((a, b) => rank[a.kind] - rank[b.kind] || a.score - b.score);
   const best = new Map<number, Row>();
   for (const r of rows) if (!best.has(r.person_id)) best.set(r.person_id, r);
   return [...best.values()].slice(0, limit).flatMap((r) => {
