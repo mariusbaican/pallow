@@ -89,7 +89,7 @@ export const ComingUp = () => {
         ListFooterComponent={
           <View style={{ padding: EDGE, gap: 10, paddingTop: 26 }}>
             {people ? <Button kind="quiet" icon="bell" title="Add a reminder" onPress={() => router.push('/reminder')} /> : null}
-            <Button kind="quiet" icon="heart" title="Your people this month" onPress={() => router.push('/month')} />
+            {people ? <Button kind="quiet" icon="heart" title="Your people this month" onPress={() => router.push('/month')} /> : null}
           </View>
         }
       />

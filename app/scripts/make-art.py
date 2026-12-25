@@ -109,9 +109,14 @@ shoot([('plus.png', 100, 90, uniq(btn(IN, BU, IN), 'b1'), 4), ('plus-dark.png', 
 mark = lambda s, size=108: cushion((size - 100 * s) / 2, (size - 90 * s) / 2, 100 * s, 90 * s, 'plain', BU, BU, BU, IN, .82 * s, extra=plus(size / 2, size / 2, 13 * s, IN, 7 * s))
 solid = f'<path d="{path(4, 8, 88, 80, .9)}" fill="#fff" />'
 notif = f'<defs><mask id="m"><rect width="96" height="96" fill="#000"/>{solid}{plus(48, 48, 15, "#000", 9)}</mask></defs><rect width="96" height="96" fill="#fff" mask="url(#m)"/>'
-mono = f'<defs><mask id="n"><rect width="108" height="108" fill="#000"/><path d="{path(24, 27, 60, 54, .55)}" fill="#fff"/>{plus(54, 54, 8, "#000", 5)}</mask></defs><rect width="108" height="108" fill="#fff" mask="url(#n)"/>'
+mono = f'<defs><mask id="n"><rect width="108" height="108" fill="#000"/><path d="{path(28, 30.6, 52, 46.8, .48)}" fill="#fff"/>{plus(54, 54, 7, "#000", 4.4)}</mask></defs><rect width="108" height="108" fill="#fff" mask="url(#n)"/>'
 shoot([('icon.png', 108, 108, f'<rect width="108" height="108" fill="{IN}"/>' + uniq(mark(.76), 'i1'), 1024 / 108),
-       ('icon-foreground.png', 108, 108, uniq(mark(.6), 'i2'), 1024 / 108), ('icon-mono.png', 108, 108, mono, 1024 / 108),
+       ('icon-foreground.png', 108, 108, uniq(mark(.52), 'i2'), 1024 / 108), ('icon-mono.png', 108, 108, mono, 1024 / 108),
        ('splash.png', 108, 108, uniq(cushion(8, 13, 92, 82, 'plain', IN, IN, IN, BU, .78, extra=plus(54, 54, 12, BU, 6.4)), 'i3'), 6),
        ('notification.png', 96, 96, notif, 1), ('favicon.png', 108, 108, uniq(mark(1), 'i4'), 96 / 108)])
+# What the widget list shows before the widget is added.
+line = lambda y, a, b: f'<text x="20" y="{y}" font-size="15" font-weight="700">{a}</text><text x="108" y="{y}" font-size="15">{b}</text>'
+wid = (f'<rect width="330" height="180" rx="24" fill="{BU}"/><g fill="#20234F" font-family="Roboto, Helvetica Neue, sans-serif"><text x="20" y="38" font-size="18" font-weight="700">Coming up</text>'
+       + line(70, 'Fri 12 Mar', 'Ana’s birthday') + line(98, 'Sun 14 Mar', 'Tom: Ask about the marathon') + line(126, 'Tue 16 Mar', 'Mihai’s birthday') + '</g>')
+shoot([('widget.png', 330, 180, wid, 2)])
 print('art written to', os.path.normpath(OUT))

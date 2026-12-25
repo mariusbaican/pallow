@@ -57,6 +57,12 @@ export const formatDay = (day: Day, from: Day = today()) => {
 
 export const weekday = (day: Day) => WEEKDAYS[fromDay(day).getDay()];
 
+/** "Fri 25 Dec", which stays true whenever it is read. */
+export const shortDay = (day: Day) => {
+  const [, m, d] = day.split('-').map(Number);
+  return `${weekday(day).slice(0, 3)} ${d} ${monthName(m).slice(0, 3)}`;
+};
+
 /** "Today", "Tomorrow", "Tuesday", "12 March". */
 export const friendlyDay = (day: Day, from: Day = today()) => {
   const n = daysBetween(from, day);

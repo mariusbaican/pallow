@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler } from 'react-native';
+import { BackHandler } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { addNote, getNote, keepNote, linkNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
@@ -15,6 +15,7 @@ import { Check } from './check';
 import { ChoosePeople } from './choose-people';
 import { Saved } from './saved';
 import { Write } from './write';
+import { Alert } from '@/utils/alert';
 
 type Step =
   | { at: 'write'; busy: boolean }

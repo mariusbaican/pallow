@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { Button, IconButton } from '@/components/button';
@@ -15,6 +15,7 @@ import { EDGE, useTheme } from '@/theme';
 import { formatDay, onDay, toDay } from '@/utils/dates';
 import { FIELD } from '@/utils/fields';
 import { firstName } from '@/utils/names';
+import { Alert } from '@/utils/alert';
 
 export default function SavedNote() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);

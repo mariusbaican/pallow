@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { getLocales } from 'expo-localization';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card, Line, Screen, TopBar } from '@/components/screen';
 import { SettingRow } from '@/components/setting-row';
@@ -12,9 +12,10 @@ import { useLive, useSetting } from '@/hooks/use-live';
 import { NoteRow } from '@/screens/person';
 import { pickBackup, restoreBackup, shareBackup } from '@/services/backup';
 import { allowCalendar } from '@/services/calendar';
-import { allowNotifications } from '@/services/notify';
+import { allowNotifications, offerNotifications } from '@/services/notify';
 import { hasServer } from '@/services/sorter';
 import { EDGE } from '@/theme';
+import { Alert } from '@/utils/alert';
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode[] }) => (
   <View style={{ gap: 8 }}>
@@ -110,7 +111,7 @@ export default function Settings() {
     const go = () => {
       try {
         restoreBackup(backup);
-        Alert.alert('Everyone’s back', `${backup.people.length} friends and ${backup.notes.length} notes restored.`);
+        Alert.alert('Everyone’s back', `${backup.people.length} friends and ${backup.notes.length} notes restored.`, [{ text: 'OK', onPress: () => void offerNotifications().catch(() => {}) }]);
       } catch {
         Alert.alert('That copy is damaged', 'Nothing on this phone was changed.');
       }

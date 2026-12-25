@@ -83,6 +83,7 @@
           "faceIDPermission": "Unlock Pallow with Face ID."
         }
       ],
+      "./plugins/with-android-look",
       [
         "expo-widgets",
         {
@@ -108,8 +109,7 @@
             }
           ]
         }
-      ],
-      "./plugins/with-android-look"
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

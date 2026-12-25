@@ -1,7 +1,7 @@
 import { Contact, ContactField } from 'expo-contacts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { Button, IconButton } from '@/components/button';
@@ -18,6 +18,7 @@ import { EDGE, useTheme } from '@/theme';
 import { CUSHION_NAMES } from '@/utils/cushions';
 import { daysInMonth, monthName, type Birthday } from '@/utils/dates';
 import { firstName, plain } from '@/utils/names';
+import { Alert } from '@/utils/alert';
 
 const digits = (s: string, n: number) => s.replace(/\D/g, '').slice(0, n);
 

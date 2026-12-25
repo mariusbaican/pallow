@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { Button, IconButton } from '@/components/button';
@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { addGroup, deleteGroup, listGroups, renameGroup, type Group } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
 import { EDGE, useTheme } from '@/theme';
+import { Alert } from '@/utils/alert';
 
 export default function Groups() {
   const theme = useTheme();
