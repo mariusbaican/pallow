@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useRouter } from '@/hooks/use-router';
 import { useTheme } from '@/theme';
 
 import { Icon, type IconName } from './icon';
 import { Press } from './press';
+import { Squish } from './squish';
 import { Text } from './text';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
@@ -51,7 +52,7 @@ export const TabBar = ({ state, emitter, navigateToTab }: Props) => {
     <View style={[styles.bar, { paddingBottom: insets.bottom, backgroundColor: theme.card, borderTopColor: theme.line }]}>
       {tab(state.routes[0], 0)}
       <View style={styles.middle}>
-        <Press
+        <Squish
           accessibilityLabel="Add a note"
           accessibilityHint="Hold to start speaking right away"
           onPress={() => router.push('/note')}
@@ -62,7 +63,7 @@ export const TabBar = ({ state, emitter, navigateToTab }: Props) => {
           delayLongPress={280}
           style={styles.plus}>
           <Image source={theme.dark ? require('@/assets/images/plus-dark.png') : require('@/assets/images/plus.png')} style={{ width: 88, height: 79 }} />
-        </Press>
+        </Squish>
       </View>
       {tab(state.routes[1], 1)}
     </View>

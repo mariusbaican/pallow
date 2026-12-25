@@ -1,7 +1,8 @@
-import { Linking, ScrollView, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Screen, TopBar } from '@/components/screen';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { hasServer } from '@/services/sorter';
 import { EDGE } from '@/theme';
@@ -22,7 +23,7 @@ export default function Privacy() {
   return (
     <Screen>
       <TopBar title="What happens to your notes" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: EDGE, paddingTop: 8, paddingBottom: 48, gap: 24 }}>
+      <Scroll contentContainerStyle={{ paddingHorizontal: EDGE, paddingTop: 8, paddingBottom: 48, gap: 24 }}>
         {PARTS.map(([title, body]) => (
           <View key={title} style={{ gap: 5 }}>
             <Text v="heading">{title}</Text>
@@ -30,7 +31,7 @@ export default function Privacy() {
           </View>
         ))}
         <Button title="Ask us something" kind="quiet" onPress={() => void Linking.openURL(`mailto:${CONTACT}`).catch(() => {})} />
-      </ScrollView>
+      </Scroll>
     </Screen>
   );
 }

@@ -1,14 +1,15 @@
-import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 
+import { useRouter } from '@/hooks/use-router';
 import { Screen } from '@/components/screen';
-import { addNote, addPerson, getNote, keepNote, linkNote, refileNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
+import { addNote, addPerson, getNote, keepNote, linkNote, refileNote, setSetting, undoKeep, type Receipt } from '@/db/queries';
 import { write } from '@/db/client';
 import { useSetting } from '@/hooks/use-live';
 import { offerNotifications } from '@/services/notify';
 import { hasServer, sortNote } from '@/services/sorter';
 import type { CheckGroup } from '@/utils/resolve';
+import type { KeepGroup } from '@/utils/settle';
 
 import { AskFirst } from './ask-first';
 import { Check } from './check';

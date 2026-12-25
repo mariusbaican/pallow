@@ -1,15 +1,18 @@
 import { Contact, ContactField } from 'expo-contacts';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { PermissionsAndroid, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
+import { useRouter } from '@/hooks/use-router';
 import { Button, IconButton } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Cushion } from '@/components/cushion';
 import { Input } from '@/components/input';
 import { Press } from '@/components/press';
 import { Footer, Gone, Screen, TopBar } from '@/components/screen';
+import { Scroll } from '@/components/scroll';
+import { Squish } from '@/components/squish';
 import { Text } from '@/components/text';
 import { addGroup, addPerson, allNames, deletePerson, getPerson, groupsFor, listGroups, setGroups, updatePerson } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -105,8 +108,8 @@ export default function EditPerson() {
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <TopBar close title={id ? `Edit ${firstName(start!)}` : 'Add a friend'} right={id ? <IconButton name="trash" label={`Delete ${start?.name}`} color={theme.danger} onPress={remove} /> : undefined} />
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-          <View style={{ alignItems: 'center', paddingVertical: 4 }}><Cushion name={name || '?'} design={cushion} size={112} /></View>
+        <Scroll contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+          <View style={{ alignItems: 'center', paddingVertical: 4 }}><Squish feathers><Cushion name={name || '?'} design={cushion} size={112} /></Squish></View>
           <View style={{ gap: 12 }}>
             <Input label="Name" value={name} onChangeText={setName} autoFocus={!id} autoCapitalize="words" autoCorrect={false} maxLength={80} placeholder="Ana Pop" hint={twin ? `You already have a friend called ${twin.name}.` : undefined} />
             {!id ? <Button title="Pick from contacts" kind="quiet" icon="phone" onPress={() => void pick()} style={{ minHeight: 48 }} /> : null}
@@ -154,7 +157,7 @@ export default function EditPerson() {
             {!all ? <Button title="All cushions" kind="quiet" onPress={() => setAll(true)} style={{ minHeight: 46 }} /> : null}
           </View>
           <Input label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
-        </ScrollView>
+        </Scroll>
         <Footer><Button title={id ? 'Save' : 'Add friend'} disabled={!name.trim() || !!dateProblem} onPress={save} /></Footer>
       </KeyboardAvoidingView>
     </Screen>

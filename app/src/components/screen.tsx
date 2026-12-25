@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useRouter } from '@/hooks/use-router';
 import { EDGE, useTheme } from '@/theme';
 
 import { IconButton } from './button';

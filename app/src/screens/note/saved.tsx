@@ -1,13 +1,15 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Cushion } from '@/components/cushion';
+import { Feathers } from '@/components/feathers';
 import { Press } from '@/components/press';
-import { Sofa } from '@/components/sofa';
+import { ABOVE_FLOOR, seating, SeatShadow, Sofa } from '@/components/sofa';
+import { Squish } from '@/components/squish';
 import { Text } from '@/components/text';
 import type { Receipt } from '@/db/queries';
 import { EDGE, useTheme } from '@/theme';
@@ -18,39 +20,70 @@ const FALL = 430;
 const GAP = 170;
 const START = 180;
 
-type DropProps = { name: string; design: CushionName; size: number; x: number; y: number; tilt: number; order: number; from: number };
+/** Notes are kept many times, so the cushions don't always arrive the same way. */
+type Way = 'drop' | 'bounce' | 'toss';
+const WAYS: Way[] = ['drop', 'toss', 'bounce'];
 
-/** Falls, squashes against the seat, and settles. */
-const Drop = ({ name, design, size, x, y, tilt, order, from }: DropProps) => {
+type DropProps = { name: string; design: CushionName; size: number; x: number; y: number; tilt: number; order: number; from: number; way: Way };
+
+/** Arrives, squashes against the seat, loses a feather or two, and settles. After that it can be poked. */
+const Drop = ({ name, design, size, x, y, tilt, order, from, way }: DropProps) => {
   const reduced = useReducedMotion();
-  const fall = useSharedValue(reduced ? 0 : -from);
+  /** 0 in the air, 1 on the seat. */
+  const down = useSharedValue(reduced ? 1 : 0);
+  const again = useSharedValue(0);
   const squash = useSharedValue(0);
-  const turn = useSharedValue(reduced ? tilt : tilt - 14);
   const show = useSharedValue(reduced ? 0 : 1);
+  const [landed, setLanded] = useState(0);
+  const side = order % 2 ? 1 : -1;
   useEffect(() => {
     if (reduced) {
       show.set(withDelay(order * 90, withTiming(1, { duration: 250 })));
       return;
     }
     const wait = START + order * GAP;
-    // Gravity: the one place a movement should speed up.
-    fall.set(withDelay(wait, withTiming(0, { duration: FALL, easing: Easing.in(Easing.quad) })));
-    turn.set(withDelay(wait, withTiming(tilt, { duration: FALL })));
-    squash.set(withDelay(wait + FALL, withSequence(withTiming(1, { duration: 90 }), withSpring(0, { duration: 650, dampingRatio: 0.35 }))));
-    const thud = setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), wait + FALL);
+    const squish = (much: number) => withSequence(withTiming(much, { duration: 90 }), withSpring(0, { duration: 650, dampingRatio: 0.35 }));
+    // Gravity: the one place a movement should speed up. A throw keeps its sideways speed.
+    down.set(withDelay(wait, withTiming(1, { duration: FALL, easing: way === 'toss' ? Easing.linear : Easing.in(Easing.quad) })));
+    if (way === 'bounce') {
+      again.set(withDelay(wait + FALL + 60, withTiming(1, { duration: 360, easing: Easing.linear })));
+      squash.set(withDelay(wait + FALL, withSequence(withTiming(1, { duration: 60 }), withTiming(0, { duration: 120 }), withDelay(230, squish(0.6)))));
+    } else squash.set(withDelay(wait + FALL, squish(1)));
+    const thud = setTimeout(() => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setLanded(1);
+    }, wait + FALL);
     return () => clearTimeout(thud);
-  }, [fall, order, reduced, show, squash, tilt, turn]);
+  }, [again, down, order, reduced, show, squash, way]);
+
   const style = useAnimatedStyle(() => {
+    const p = down.get();
     const s = squash.get();
+    const hop = again.get() * (1 - again.get()) * 4 * size * 0.32;
+    const toss = way === 'toss';
     return {
       opacity: show.get(),
-      transform: [{ translateY: fall.get() + s * size * 0.09 }, { rotate: `${turn.get()}deg` }, { scaleX: 1 + s * 0.14 }, { scaleY: 1 - s * 0.18 }],
+      transformOrigin: 'bottom',
+      transform: [
+        { translateX: toss ? side * from * 0.62 * (1 - p) : 0 },
+        { translateY: (toss ? -from * 0.3 * (1 - p * p) - from * 0.55 * p * (1 - p) : -from * (1 - p)) - hop },
+        { rotate: `${tilt + (toss ? side * 170 : -14) * (1 - p)}deg` },
+        { scaleX: 1 + s * 0.14 },
+        { scaleY: 1 - s * 0.2 },
+      ],
     };
   });
+  const shade = useAnimatedStyle(() => ({ opacity: show.get() * down.get() ** 3, transform: [{ scale: 0.5 + down.get() * 0.5 }] }));
   return (
-    <Animated.View style={[{ position: 'absolute', left: x, top: y }, style]}>
-      <Cushion name={name} design={design} size={size} />
-    </Animated.View>
+    <>
+      <Animated.View style={[{ position: 'absolute', left: x, top: y, width: size, height: size }, shade]}><SeatShadow size={size} /></Animated.View>
+      <Animated.View style={[{ position: 'absolute', left: x, top: y }, style]}>
+        <Squish feathers>
+          <Cushion name={name} design={design} size={size} />
+        </Squish>
+      </Animated.View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: x, top: y, width: size, height: size }}><Feathers burst={landed} count={3} reach={size * 0.55} /></View>
+    </>
   );
 };
 
@@ -62,16 +95,12 @@ export const Saved = ({ receipt, waiting, onDone, onAnother, onUndo }: Props) =>
   const reduced = useReducedMotion();
   const { width, height } = useWindowDimensions();
   // Whatever is left between the words and the floor.
-  const sofa = Math.min(width - 24, 380, (height * 0.63 - insets.top - 165) / 0.76);
-  const unit = sofa / 360;
+  const sofa = Math.min(width - 16, 430, (height * 0.63 - insets.top - 165) / ABOVE_FLOOR);
 
   const friends = receipt.people.slice(0, 5);
   const n = friends.length;
-  const size = [150, 150, 124, 104, 92, 84][n] * unit;
-  const room = 246 * unit;
-  const step = n > 1 ? Math.min(size * 0.88, (room - size) / (n - 1)) : 0;
-  const left = (sofa - (size + step * (n - 1))) / 2;
-  const seat = 204 * unit;
+  const seats = seating(n, sofa, [150, 150, 128, 100, 86, 78]);
+  const way = WAYS[receipt.noteId % WAYS.length];
 
   const title = waiting ? 'Kept for later' : 'All settled in';
   const line = waiting ? 'It’s waiting on your People page.' : thanksLine(receipt.people, receipt.noteId, receipt.added.length === receipt.people.length && n === 1);
@@ -100,10 +129,10 @@ export const Saved = ({ receipt, waiting, onDone, onAnother, onUndo }: Props) =>
         <Text center style={{ color: ink, fontSize: 18, lineHeight: 25 }}>{line}</Text>
       </Animated.View>
       <View style={[styles.floor, { backgroundColor: theme.floor, paddingBottom: insets.bottom + 14 }]}>
-        <Animated.View style={[{ position: 'absolute', alignSelf: 'center', top: -sofa * 0.76 }, sofaStyle]}>
+        <Animated.View style={[{ position: 'absolute', alignSelf: 'center', top: -sofa * ABOVE_FLOOR }, sofaStyle]}>
           <Sofa width={sofa}>
             {friends.map((p, i) => (
-              <Drop key={p.id} order={i} name={p.name} design={p.cushion} size={size} x={left + step * i} y={seat - size * 0.88} tilt={n === 1 ? -3 : (i % 2 ? 1 : -1) * 4} from={height * 0.62} />
+              <Drop key={p.id} order={i} name={p.name} design={p.cushion} {...seats[i]} from={height * 0.62} way={way} />
             ))}
           </Sofa>
         </Animated.View>

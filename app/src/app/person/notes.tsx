@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { Input } from '@/components/input';
 import { Screen, TopBar } from '@/components/screen';
+import { renderScroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { getPerson, notesFor } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -33,6 +34,7 @@ export default function NotesRoute() {
       </View>
       <FlashList
         data={notes}
+        renderScrollComponent={renderScroll}
         keyExtractor={(n) => String(n.id)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

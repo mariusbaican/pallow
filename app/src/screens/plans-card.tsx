@@ -1,7 +1,8 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useRouter } from '@/hooks/use-router';
 import { Button } from '@/components/button';
 import { Cushion } from '@/components/cushion';
 import { Press } from '@/components/press';
@@ -11,14 +12,18 @@ import { useSetting } from '@/hooks/use-live';
 import { allowCalendar, plansWithFriends, type Plan } from '@/services/calendar';
 import { EDGE, useTheme } from '@/theme';
 import { friendlyDay } from '@/utils/dates';
+import { PRIVATE, type Field } from '@/utils/fields';
 import { firstName, listNames } from '@/utils/names';
 
 const two = (n: number) => String(n).padStart(2, '0');
 
+/** Surprises, private matters and what never changes don't belong here. */
+const NOT_NOW = new Set<Field>([...PRIVATE, 'gift', 'met', 'clothes', 'shoes', 'ring', 'address', 'email', 'car']);
+
 /** Up to two things worth having in mind before seeing someone: what to ask, then what's newest. */
 const inMind = (id: number) => {
   const ask = openRemindersFor(id).slice(0, 1).map((r) => r.title);
-  const facts = factsFor(id).filter((f) => !['gift', 'health', 'met'].includes(f.field)).sort((a, b) => b.updated_at - a.updated_at).map((f) => f.value);
+  const facts = factsFor(id).filter((f) => !NOT_NOW.has(f.field)).sort((a, b) => b.updated_at - a.updated_at).map((f) => f.value);
   return [...ask, ...facts].slice(0, 2);
 };
 

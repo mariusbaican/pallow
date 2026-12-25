@@ -6,7 +6,7 @@ import { Gabarito_800ExtraBold } from '@expo-google-fonts/gabarito/800ExtraBold'
 import { Modak_400Regular } from '@expo-google-fonts/modak/400Regular';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter, type Href } from 'expo-router';
+import { Stack, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
+import { useRouter } from '@/hooks/use-router';
 import { LockGate } from '@/components/lock-gate';
 import { useSetting } from '@/hooks/use-live';
 import { clearOldCopies } from '@/services/backup';

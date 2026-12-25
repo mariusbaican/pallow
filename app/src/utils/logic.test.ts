@@ -1,8 +1,9 @@
 import { readRequest, readResponse } from './contract';
-import { comingDay, friendlyDay, isDay, nextBirthday, parseBirthday, turningAge } from './dates';
+import { addDays, comingDay, friendlyDay, isDay, nextBirthday, parseBirthday, today, turningAge } from './dates';
 import { clearlyNamed, listNames, possiblePeople, sameName, whoIsMeant } from './names';
 import { planNotifications, type PlanSource } from './plan-notifications';
 import { toGroups } from './resolve';
+import { toKeep } from './settle';
 
 const P = (id: number, name: string, nickname?: string) => ({ id, name, nickname });
 const ana = P(1, 'Ana Pop'), mihai = P(2, 'Mihai'), ana2 = P(4, 'Ana Marin'), dan = P(5, 'Dan'), stefan = P(6, 'Ștefan', 'Fane');
@@ -93,6 +94,8 @@ describe('contract', () => {
     ] }, [{ id: 'p1' }]);
     expect(r!.changes).toEqual([
       { person_id: null, name: 'Ana', kind: 'fact', field: 'other', value: '38', date: null },
+      // A day it can't read is a day to ask about, not a reason to lose the reminder.
+      { person_id: null, name: 'Ana', kind: 'reminder', field: 'other', value: 'Ask', date: null },
       { person_id: null, name: 'Ana', kind: 'fact', field: 'job', value: 'Vet', date: null },
     ]);
     expect(readResponse({ nope: 1 }, [])).toBeNull();
@@ -191,4 +194,43 @@ describe('gathered notifications', () => {
 it('keeps two reminders with the same words on different days', () => {
   const c = (date: string) => ({ person_id: null, name: 'Ana', kind: 'reminder', field: 'other', value: 'Call', date });
   expect(readResponse({ changes: [c('2027-01-01'), c('2027-02-01'), c('2027-01-01')] }, [])!.changes).toHaveLength(2);
+});
+
+describe('reminders without a day', () => {
+  const ask = (date: string | null) => [{ person_id: null, name: 'Ana', kind: 'reminder' as const, field: 'other' as const, value: 'Give the book back', date }];
+  it('start a week from now and say so', () => {
+    const [g] = toGroups(ask(null), 'Give Ana the book back', [ana], () => null);
+    expect(g.items[0]).toMatchObject({ dayless: true, date: addDays(today(), 7) });
+  });
+  it('leave a day from the note alone', () => {
+    const day = addDays(today(), 3);
+    expect(toGroups(ask(day), 'Give Ana the book back', [ana], () => null)[0].items[0]).toMatchObject({ dayless: false, date: day });
+  });
+});
+
+describe('someone who was only mentioned', () => {
+  const say = (name: string, value: string, more: object = {}) => ({ person_id: null, name, kind: 'fact' as const, field: 'home' as const, value, date: null, ...more });
+  const start = () => toGroups([say('Ana', 'Lisbon'), say('Radu', 'Moved to Cluj'), say('Radu', '19 May', { field: 'birthday' })], 'Ana’s colleague Radu moved', [ana], () => null);
+  it('is added while ticked, even with nothing else kept', () => {
+    const groups = start().map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, on: false })) }));
+    expect(toKeep(groups)).toEqual([{ personId: null, newName: 'Radu', items: [] }]);
+  });
+  it('goes on a friend’s page with their name in front', () => {
+    const [a, r] = start();
+    const kept = toKeep([a, { ...r, adding: false, goesTo: { group: a.key } }]);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ personId: 1, newName: null });
+    expect(kept[0].items.map((i) => [i.field, i.value])).toEqual([['home', 'Lisbon'], ['other', 'Radu: Moved to Cluj'], ['other', 'Radu: Birthday 19 May']]);
+  });
+  it('can go to a friend the note doesn’t name, or to one being added', () => {
+    const [a, r] = start();
+    expect(toKeep([{ ...r, adding: false, goesTo: { person: 9 } }])).toMatchObject([{ personId: 9, items: [{ value: 'Radu: Moved to Cluj' }, {}] }]);
+    const fresh = { ...a, key: 'nana', personId: null, isNew: true };
+    expect(toKeep([fresh, { ...r, adding: false, goesTo: { group: 'nana' } }])).toMatchObject([{ personId: null, newName: 'Ana', items: [{}, {}, {}] }]);
+  });
+  it('is left out when they go nowhere', () => {
+    const [a, r] = start();
+    expect(toKeep([a, { ...r, adding: false }])).toHaveLength(1);
+    expect(toKeep([{ ...a, isNew: true, personId: null, adding: false }, { ...r, adding: false, goesTo: { group: a.key } }])).toEqual([]);
+  });
 });

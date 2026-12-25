@@ -1,7 +1,8 @@
 import { CUSHION_NAMES, isCushion, type CushionName } from '@/utils/cushions';
 import { addDays, daysBetween, nextBirthday, today, turningAge, type Birthday, type Day } from '@/utils/dates';
-import { FIELD, FIELDS, type Field } from '@/utils/fields';
+import { FIELD, FIELDS, PRIVATE, type Field } from '@/utils/fields';
 import { plain } from '@/utils/names';
+import type { KeepGroup } from '@/utils/settle';
 
 import { all, first, run, write } from './client';
 
@@ -47,7 +48,7 @@ const toPerson = <T extends Row>(r: T): Person & T =>
 
 /** The latest thing noted, but never health: the list is read with other people around. */
 const LINE = `
-  (SELECT f.value FROM facts f WHERE f.person_id = p.id AND f.replaced_at IS NULL AND f.field <> 'health' ORDER BY f.field = 'met', f.updated_at DESC, f.id DESC LIMIT 1) AS line,
+  (SELECT f.value FROM facts f WHERE f.person_id = p.id AND f.replaced_at IS NULL AND f.field NOT IN (${PRIVATE.map((f) => `'${f}'`).join(', ')}) ORDER BY f.field = 'met', f.updated_at DESC, f.id DESC LIMIT 1) AS line,
   (SELECT max(n.created_at) FROM note_people np JOIN notes n ON n.id = np.note_id WHERE np.person_id = p.id) AS last_note`;
 
 export const listPeople = (sort: 'name' | 'recent' = 'name', groupId?: number | null): PersonLine[] =>
@@ -130,6 +131,10 @@ export const deletePerson = (id: number) =>
 export const factsFor = (personId: number) => all<Fact>('SELECT * FROM facts WHERE person_id = ? AND replaced_at IS NULL ORDER BY created_at, id', personId);
 export const pastFactsFor = (personId: number) => all<Fact>('SELECT * FROM facts WHERE person_id = ? AND replaced_at IS NOT NULL ORDER BY replaced_at DESC', personId);
 export const getFact = (id: number) => first<Fact>('SELECT * FROM facts WHERE id = ?', id);
+
+/** Names given to details that Pallow has no name for, most used first. */
+export const ownLabels = () =>
+  all<{ label: string }>("SELECT label FROM facts WHERE field = 'other' AND label IS NOT NULL GROUP BY label COLLATE NOCASE ORDER BY COUNT(*) DESC, MAX(updated_at) DESC").map((r) => r.label);
 
 export const addFact = (personId: number, field: Field, value: string, opts: { label?: string | null; noteId?: number | null } = {}) =>
   write(() => {
@@ -225,8 +230,6 @@ export const deleteNote = (id: number, alsoFacts = false) =>
 
 /* ---- Keeping what a note turned up ---- */
 
-export type KeepItem = { kind: 'fact' | 'reminder'; field: Field; value: string; date: Day | null; birthday?: Birthday | null };
-export type KeepGroup = { personId: number | null; newName: string | null; items: KeepItem[] };
 export type Receipt = { noteId: number; people: Pick<Person, 'id' | 'name' | 'cushion'>[]; added: number[]; birthdays: { id: number; before: Birthday | null }[]; reopened: { id: number; body: string; people: number[] } | null };
 
 export const keepNote = (note: { body: string; voice: boolean; waitingId?: number | null }, groups: KeepGroup[], alsoAbout: number[] = []): Receipt =>

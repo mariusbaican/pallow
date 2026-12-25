@@ -21,7 +21,7 @@ export type SortedChange = {
   kind: 'fact' | 'reminder';
   field: Field;
   value: string;
-  /** For reminders, the day to bring it up. */
+  /** For reminders, the day to bring it up. Null when the note doesn't say, and the person picks one. */
   date: Day | null;
 };
 
@@ -55,7 +55,7 @@ export const readResponse = (body: unknown, people: { id: string }[]): SortRespo
     const value = text(c?.value, 240);
     const kind = c?.kind === 'reminder' ? 'reminder' : 'fact';
     const date = isDay(c?.date) ? c.date : null;
-    if (!name || !value || (kind === 'reminder' && !date)) return [];
+    if (!name || !value) return [];
     const field = isField(c?.field) ? c.field : 'other';
     const key = [name.toLowerCase(), kind, field, value.toLowerCase(), date].join('|');
     if (seen.has(key)) return [];

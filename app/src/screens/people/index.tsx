@@ -1,13 +1,14 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
 import { useDeferredValue, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useRouter } from '@/hooks/use-router';
 import { IconButton } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
 import { Press } from '@/components/press';
+import { renderScroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { byName, comingUp, listGroups, listPeople, searchPeople, waitingNotes, type PersonLine, type Upcoming } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -95,7 +96,7 @@ export const People = () => {
       {next ? (
         <Press onPress={() => router.push(`/person/${next.person.id}`)} style={[styles.notice, { backgroundColor: theme.notice }]}>
           <Icon name={next.kind === 'birthday' ? 'cake' : 'bell'} color={theme.butter} size={22} />
-          <Text v="strong" color="onNotice" style={{ flex: 1 }} numberOfLines={2}>
+          <Text v="strong" color="onNotice" style={{ flex: 1 }} numberOfLines={3}>
             {next.kind === 'birthday' ? `${firstName(next.person)}’s birthday` : `${firstName(next.person)}: ${next.title}`}
           </Text>
           <Text v="small" style={{ color: theme.butter }}>{friendlyDay(next.day)}</Text>
@@ -103,7 +104,7 @@ export const People = () => {
       ) : null}
       {pinned.length && !active ? <PinnedSofa people={pinned} /> : null}
       {total > 5 || groups.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: EDGE, gap: 8 }} keyboardShouldPersistTaps="handled">
+        <ScrollView horizontal overScrollMode="never" showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: EDGE, gap: 8 }} keyboardShouldPersistTaps="handled">
           <Chip small title={sort === 'name' ? 'A to Z' : 'Recent'} icon="down" onPress={() => setSort(sort === 'name' ? 'recent' : 'name')} />
           {groups.length ? <Chip small title="Everyone" on={!active} onPress={() => setGroup(null)} /> : null}
           {groups.map((g) => (
@@ -149,6 +150,7 @@ export const People = () => {
           <FlashList
             ref={list}
             data={items}
+            renderScrollComponent={renderScroll}
             keyExtractor={(i) => i.key}
             getItemType={(i) => i.type}
             renderItem={({ item }) =>

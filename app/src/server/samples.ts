@@ -7,7 +7,8 @@ const next = (today: string, weekday: number) => {
   return addDays(today, gap);
 };
 
-type Line = [name: string, field: string, value: string, date?: string];
+/** A date makes it a reminder; `null` is one without a day. */
+type Line = [name: string, field: string, value: string, date?: string | null];
 
 const SAMPLES: { when: RegExp; lines: (today: string) => Line[] }[] = [
   {
@@ -17,6 +18,14 @@ const SAMPLES: { when: RegExp; lines: (today: string) => Line[] }[] = [
       ['Ana', 'other', 'Ask how the exam went', next(t, 2)],
       ['Mihai', 'pet', 'Pixel, a beagle'],
       ['Mihai', 'food', 'Can’t stand coriander'],
+    ],
+  },
+  {
+    when: /book back/i,
+    lines: () => [
+      ['Mihai', 'other', 'Give him his book back', null],
+      ['Radu', 'home', 'Moved to Cluj'],
+      ['Radu', 'other', 'Ask how the interview went', null],
     ],
   },
   { when: /19th|the 19/i, lines: () => [['Ioana', 'birthday', '19 May'], ['Ioana', 'partner', 'Radu, a nurse']] },
@@ -29,7 +38,7 @@ export const sampleAnswer = async (req: SortRequest): Promise<SortResponse> => {
   const sample = SAMPLES.find((s) => s.when.test(req.note));
   const changes = (sample?.lines(req.today) ?? []).map(([name, field, value, date]) => ({
     person_id: req.people.find((p) => p.name.split(' ')[0] === name)?.id ?? null,
-    name, kind: date ? 'reminder' : 'fact', field, value, date: date ?? null,
+    name, kind: date === undefined ? 'fact' : 'reminder', field, value, date: date ?? null,
   }));
   return readResponse({ changes }, req.people)!;
 };

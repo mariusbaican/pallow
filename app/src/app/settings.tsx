@@ -1,10 +1,12 @@
 import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { getLocales } from 'expo-localization';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { Linking, StyleSheet, View } from 'react-native';
 
+import { useRouter } from '@/hooks/use-router';
 import { Card, Line, Screen, TopBar } from '@/components/screen';
+import { Scroll } from '@/components/scroll';
 import { SettingRow } from '@/components/setting-row';
 import { Text } from '@/components/text';
 import { countPeople, deleteEverything, setSetting, waitingNotes } from '@/db/queries';
@@ -56,14 +58,14 @@ export default function Settings() {
     return (
       <Screen>
         <TopBar title="Notes to sort" />
-        <ScrollView contentContainerStyle={styles.page}>
+        <Scroll contentContainerStyle={styles.page}>
           {waiting.length ? (
             <>
               <Text color="soft">These are safe. Open one to sort it into details.</Text>
               <Card>{waiting.map((n, i) => <NoteRow key={n.id} note={n} first={i === 0} />)}</Card>
             </>
           ) : <Text center color="soft" style={{ paddingTop: 60 }}>All sorted.</Text>}
-        </ScrollView>
+        </Scroll>
       </Screen>
     );
   }
@@ -71,7 +73,7 @@ export default function Settings() {
     return (
       <Screen>
         <TopBar title="Spoken language" />
-        <ScrollView contentContainerStyle={styles.page}>
+        <Scroll contentContainerStyle={styles.page}>
           <Card>
             {SPEECH.map(([tag, name], i) => (
               <View key={name}>
@@ -80,7 +82,7 @@ export default function Settings() {
               </View>
             ))}
           </Card>
-        </ScrollView>
+        </Scroll>
       </Screen>
     );
   }
@@ -132,7 +134,7 @@ export default function Settings() {
   return (
     <Screen>
       <TopBar title="Settings" />
-      <ScrollView contentContainerStyle={styles.page}>
+      <Scroll contentContainerStyle={styles.page}>
         <Section title="Notes">
           {[
             waiting.length ? <SettingRow key="w" icon="note" title="Notes to sort" value={String(waiting.length)} onPress={() => router.push('/settings?show=waiting')} /> : null,
@@ -163,7 +165,7 @@ export default function Settings() {
           ]}
         </Section>
         <Text v="small" center>Pallow {Constants.expoConfig?.version}</Text>
-      </ScrollView>
+      </Scroll>
     </Screen>
   );
 }

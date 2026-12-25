@@ -14,7 +14,9 @@ import { Icon } from './icon';
 import { Input } from './input';
 import { Press } from './press';
 import { Footer, Screen, TopBar } from './screen';
+import { renderScroll } from './scroll';
 import { Text } from './text';
+import { Tick } from './tick';
 
 type Props = {
   title: string;
@@ -59,11 +61,6 @@ export const PeoplePicker = ({ title, onBack, onPick, newName, likely, picked, o
     .sort((a, b) => (q ? 0 : rank(a.id) < rank(b.id) ? -1 : rank(a.id) > rank(b.id) ? 1 : 0));
   const typed = query.trim();
   const offer = fresh && typed && ![...people.map((p) => p.name), ...fresh.names].some((n) => plain(n) === q) ? typed[0].toUpperCase() + typed.slice(1) : null;
-  const tick = (on: boolean) => (
-    <View style={[styles.tick, on ? { backgroundColor: theme.primary } : { borderWidth: 2, borderColor: theme.soft }]}>
-      {on ? <Icon name="check" color={theme.onPrimary} size={18} weight={3} /> : null}
-    </View>
-  );
   const newRow = (name: string, onPress: () => void) => (
     <Press row tint={theme.wash} onPress={onPress} style={styles.row}>
       <View style={[styles.plus, { backgroundColor: theme.accent }]}><Icon name="plus" color="#20234F" size={22} weight={2.6} /></View>
@@ -94,6 +91,7 @@ export const PeoplePicker = ({ title, onBack, onPick, newName, likely, picked, o
         </View>
         <FlashList
           data={shown}
+          renderScrollComponent={renderScroll}
           extraData={picked}
           keyExtractor={(p) => String(p.id)}
           keyboardShouldPersistTaps="handled"
@@ -111,7 +109,7 @@ export const PeoplePicker = ({ title, onBack, onPick, newName, likely, picked, o
                 <Press key={name} row tint={theme.wash} accessibilityLabel={name} accessibilityRole="checkbox" accessibilityState={{ checked: true }} onPress={() => fresh.onRemove(name)} style={styles.row}>
                   <Cushion name={name} design="sky-plain" size={46} />
                   <Text v="strong" style={{ flex: 1 }} numberOfLines={1}>{name}</Text>
-                  {tick(true)}
+                  <Tick on size={28} />
                 </Press>
               ))}
             </>
@@ -129,7 +127,7 @@ export const PeoplePicker = ({ title, onBack, onPick, newName, likely, picked, o
                 style={styles.row}>
                 <Cushion name={item.name} design={item.cushion} size={46} />
                 <Text v="strong" style={{ flex: 1 }} numberOfLines={1}>{item.name}</Text>
-                {picked ? tick(on) : null}
+                {picked ? <Tick on={on} size={28} /> : null}
               </Press>
             );
           }}
@@ -145,5 +143,4 @@ export const PeoplePicker = ({ title, onBack, onPick, newName, likely, picked, o
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: EDGE, paddingVertical: 7, minHeight: 58 },
   plus: { width: 46, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tick: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

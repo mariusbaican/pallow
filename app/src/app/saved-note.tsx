@@ -1,13 +1,15 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
+import { useRouter } from '@/hooks/use-router';
 import { Button, IconButton } from '@/components/button';
 import { Cushion } from '@/components/cushion';
 import { Input } from '@/components/input';
 import { Press } from '@/components/press';
 import { Card, Footer, Gone, Line, Screen, TopBar } from '@/components/screen';
+import { Scroll } from '@/components/scroll';
 import { Text } from '@/components/text';
 import { deleteNote, fromNote, getNote, updateNote } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -52,7 +54,7 @@ export default function SavedNote() {
             </>
           }
         />
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Scroll contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           {draft === null ? <Text selectable style={{ fontSize: 18, lineHeight: 28 }}>{note.body}</Text> : <Input value={draft} onChangeText={setDraft} multiline autoFocus style={{ minHeight: 180 }} accessibilityLabel="Note" />}
           {note.people.length ? (
             <View style={styles.people}>
@@ -80,7 +82,7 @@ export default function SavedNote() {
               </Card>
             </View>
           ) : null}
-        </ScrollView>
+        </Scroll>
         {draft !== null ? (
           <Footer><Button title="Save" disabled={!draft.trim()} onPress={() => { updateNote(id, draft); setDraft(null); }} /></Footer>
         ) : note.waiting ? (

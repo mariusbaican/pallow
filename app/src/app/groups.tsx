@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { Button, IconButton } from '@/components/button';
 import { Input } from '@/components/input';
 import { Card, Line, Screen, TopBar } from '@/components/screen';
+import { Scroll } from '@/components/scroll';
 import { SettingRow } from '@/components/setting-row';
 import { Text } from '@/components/text';
 import { addGroup, deleteGroup, listGroups, renameGroup, type Group } from '@/db/queries';
@@ -33,7 +34,7 @@ export default function Groups() {
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <TopBar title="Groups" right={editing && editing !== 'new' ? <IconButton name="trash" label="Delete group" color={theme.danger} onPress={() => remove(editing)} /> : undefined} />
-        <ScrollView contentContainerStyle={{ paddingHorizontal: EDGE, paddingVertical: 8, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <Scroll contentContainerStyle={{ paddingHorizontal: EDGE, paddingVertical: 8, gap: 16 }} keyboardShouldPersistTaps="handled">
           {editing ? (
             <>
               <Input label="Group name" value={name} onChangeText={setName} autoFocus maxLength={30} placeholder="Climbing, work, family…" onSubmitEditing={save} returnKeyType="done" />
@@ -56,7 +57,7 @@ export default function Groups() {
               <Button title="New group" kind="quiet" icon="plus" onPress={() => { setName(''); setEditing('new'); }} />
             </>
           )}
-        </ScrollView>
+        </Scroll>
       </KeyboardAvoidingView>
     </Screen>
   );

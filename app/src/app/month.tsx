@@ -1,12 +1,14 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useRouter } from '@/hooks/use-router';
 import { IconButton } from '@/components/button';
 import { Cushion } from '@/components/cushion';
 import { Press } from '@/components/press';
 import { Card, Line, Screen, TopBar } from '@/components/screen';
-import { Sofa } from '@/components/sofa';
+import { Scroll } from '@/components/scroll';
+import { seating, SeatShadow, Sofa } from '@/components/sofa';
+import { Squish } from '@/components/squish';
 import { Text } from '@/components/text';
 import { monthInNotes } from '@/db/queries';
 import { useLive } from '@/hooks/use-live';
@@ -27,14 +29,12 @@ export default function Month() {
   const name = `${monthName(from.getMonth() + 1)}${from.getFullYear() === now.getFullYear() ? '' : ` ${from.getFullYear()}`}`;
   const sofa = Math.min(width - EDGE * 2, 360);
   const top = m.people.slice(0, 3);
-  const size = [0, 130, 116, 100][top.length] * (sofa / 360);
-  const step = size * 0.84;
-  const left = (sofa - (size + step * (top.length - 1))) / 2;
+  const seats = seating(top.length, sofa, [0, 140, 124, 100]);
   const met = m.met.filter((p) => p.created_at >= from.getTime());
   return (
     <Screen>
       <TopBar title="Looking back" />
-      <ScrollView contentContainerStyle={styles.page}>
+      <Scroll contentContainerStyle={styles.page}>
         <View style={styles.head}>
           <IconButton name="back" label="Earlier month" onPress={() => setBack(back + 1)} />
           <Text v="title" style={{ flex: 1 }} center>{name}</Text>
@@ -43,8 +43,9 @@ export default function Month() {
         <View style={{ alignItems: 'center' }}>
           <Sofa width={sofa}>
             {top.map((p, i) => (
-              <View key={p.id} style={{ position: 'absolute', left: left + step * i, top: (204 * sofa) / 360 - size * 0.88, transform: [{ rotate: `${(i % 2 ? 1 : -1) * 4}deg` }] }}>
-                <Cushion name={p.name} design={p.cushion} size={size} />
+              <View key={p.id} style={{ position: 'absolute', left: seats[i].x, top: seats[i].y }}>
+                <SeatShadow size={seats[i].size} />
+                <Squish feathers style={{ transform: [{ rotate: `${seats[i].tilt}deg` }] }}><Cushion name={p.name} design={p.cushion} size={seats[i].size} /></Squish>
               </View>
             ))}
           </Sofa>
@@ -78,7 +79,7 @@ export default function Month() {
             </View>
           </View>
         ) : null}
-      </ScrollView>
+      </Scroll>
     </Screen>
   );
 }

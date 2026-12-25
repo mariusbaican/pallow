@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useRouter } from '@/hooks/use-router';
 import { Cushion } from '@/components/cushion';
 import { Press } from '@/components/press';
 import { Text } from '@/components/text';
