@@ -1,56 +1,68 @@
-# Welcome to your Expo app 👋
+# Pallow app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Say what's new with a friend. Pallow finds what's worth keeping, you check it, and it remembers.
 
-## Get started
+Built with Expo (React Native). Everything about friends is stored on the phone, in SQLite. When someone has said yes to sorting, the words of one note and the names it may refer to go to a small server, which asks an AI model what's in it. The server stores nothing.
 
-1. Install dependencies
+## Run it
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm install
+npm run android                 # first time: builds and installs the development app
+PALLOW_AI=sample EXPO_PUBLIC_PALLOW_SERVER=http://localhost:8081 npx expo start
+adb reverse tcp:8081 tcp:8081   # lets the phone reach this computer
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+`PALLOW_AI=sample` returns made-up answers, so no key is needed.
 
-### Other setup steps
+## Try the finished app on an Android phone
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+1. Turn on USB debugging on the phone and connect it.
+2. `npm run apk -- http://localhost:8082`
+3. `adb install -r dist/pallow.apk && adb reverse tcp:8082 tcp:8082`
+4. `npm run server:test`
 
-## Learn more
+The phone sorts notes while the cable is connected. Without it, notes are kept and can be sorted later. This uses free AI models, which may store and learn from what they're sent, so **write only made-up notes**.
 
-To learn more about developing your project with Expo, look at the following resources:
+## The server
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+`npm run server:build` puts it in `dist/server-app` (one route, `/api/sort`). It runs anywhere Expo API routes do. Settings:
 
-## Join the community
+| Name | What it does |
+| --- | --- |
+| `OPENROUTER_API_KEY` or `PALLOW_AI_KEY` | Key for the AI service |
+| `PALLOW_AI_MODELS` | Models to use, separated by commas, tried in order |
+| `PALLOW_AI_URL` | Another service with the OpenAI chat format |
+| `PALLOW_AI_EXTRA` | Extra model settings as JSON. `{"reasoning":{"enabled":false}}` makes thinking models ten times faster |
+| `PALLOW_AI_JSON=object` | For services without JSON schema support |
+| `PALLOW_AI_TIMEOUT` | Milliseconds before giving up (40000) |
+| `PALLOW_LIMIT` | Notes per address in ten minutes (40) |
+| `PALLOW_AI_MAY_KEEP_NOTES=yes` | Allows OpenRouter services that store notes. Never for real users |
 
-Join our community of developers creating universal apps.
+The app is told two things when it's built: `EXPO_PUBLIC_PALLOW_SERVER`, the server's address, and `EXPO_PUBLIC_PALLOW_AI_NAME`, the AI company named in the consent and privacy pages. **The name must match the service the server really uses.**
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### Model choice
+
+Tested in December 2026 with made-up notes in English and Romanian: `nvidia/nemotron-3.5-super-vl:free` with thinking turned off got people, facts, dates and corrections right in 1 to 9 seconds. The other free models were too busy to test properly or too slow. Before launch, repeat the test with a paid model that keeps nothing, such as a small Mistral model (EU company, about $0.10 per 1,000 notes).
+
+## Checks
+
+```sh
+npm run typecheck && npm run lint && npm test
+```
+
+## Where things are
+
+- `src/app` pages, `src/screens` the larger ones, `src/components` shared parts
+- `src/db` the database and everything that reads or writes it
+- `src/services` notifications, calendar, widget, backup, and sending notes to be sorted
+- `src/server` the sorting server, its prompt and its limits
+- `src/utils/names.ts` decides who a note means. If two friends fit, the app asks
+- `scripts/make-art.py` draws the cushions, sofa and icons (`npm run art`)
+
+## Before Google Play
+
+- A signing key of your own (the test build uses a shared test key)
+- The server online, with a paid model that doesn't store notes
+- The privacy text checked by a lawyer, and `hello@pallow.app` working
+- An iPhone version hasn't been built or tested. The widget is Android only

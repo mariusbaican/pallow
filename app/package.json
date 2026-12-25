@@ -61,7 +61,8 @@
     "art": "python3 scripts/make-art.py",
     "server:build": "PALLOW_BUILD=server expo export -p web --api-only --output-dir dist/server-app",
     "server": "node --env-file=../.env node_modules/expo/bin/cli serve dist/server-app --port 8081",
-    "apk": "sh scripts/build-apk.sh"
+    "apk": "sh scripts/build-apk.sh",
+    "server:test": "sh scripts/test-server.sh"
   },
   "private": true,
   "jest": {

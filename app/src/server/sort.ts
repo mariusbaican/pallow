@@ -37,7 +37,7 @@ Rules
 - If a pronoun or description clearly refers to someone named in the note, use that name. If you can't tell who something is about, leave it out.
 - Someone mentioned only through a friend ("Ioana's new boyfriend Radu, a nurse") belongs to that friend: Ioana, partner, "Radu, a nurse". Do not list them separately.
 - kind "fact": something lasting. Fields: birthday, job, home (where they live), partner, family, pet, hobby, food, gift (something they'd like), met (how or where you met), health (only if stated), other. "date" is null.
-- kind "reminder": something dated in the future worth asking about or doing. "date" is YYYY-MM-DD, worked out from today. "value" is what to do, such as "Ask how the exam went". For an event, use the day it happens. Field is "other".
+- kind "reminder": something dated in the future worth asking about or doing. "date" is YYYY-MM-DD, worked out from today. "value" starts with a verb and says what to do, without the day: "Ask how the exam went", never "Exam on Tuesday". For an event, use the day it happens. Field is "other".
 - If the note corrects itself, keep only the final version.
 - Each value must make sense on its own and be short, under 12 words: "Can't stand coriander", not "coriander"; "Pixel, a beagle", not "Pixel". Don't repeat the friend's name in it.
 - birthday values are DD Month, with the year if the note gives it, in English: "19 May 1994".
@@ -61,6 +61,23 @@ export const provider = (): Provider | null => {
   return key && models.length ? { url: process.env.PALLOW_AI_URL ?? 'https://openrouter.ai/api/v1/chat/completions', key, models } : null;
 };
 
+/**
+ * People's notes are private, so on OpenRouter only services that don't store or train on them are used.
+ * Free models usually do both. PALLOW_AI_MAY_KEEP_NOTES=yes allows them, for testing with made-up notes.
+ */
+const privacy = (url: string) =>
+  url.includes('openrouter.ai') && process.env.PALLOW_AI_MAY_KEEP_NOTES !== 'yes' ? { provider: { data_collection: 'deny' } } : {};
+
+/** Extra settings for the chosen model, as JSON, such as {"reasoning":{"enabled":false}} for faster answers. */
+const extra = (): object => {
+  try {
+    return JSON.parse(process.env.PALLOW_AI_EXTRA || '{}');
+  } catch {
+    console.warn('PALLOW_AI_EXTRA is not valid JSON and is ignored');
+    return {};
+  }
+};
+
 const parse = (content: string) => {
   const from = content.indexOf('{');
   const to = content.lastIndexOf('}');
@@ -81,6 +98,8 @@ const ask = async (p: Provider, model: string, req: SortRequest, signal: AbortSi
       model,
       max_tokens: 3000,
       temperature: 0,
+      ...extra(),
+      ...privacy(p.url),
       response_format: process.env.PALLOW_AI_JSON === 'object' ? { type: 'json_object' } : { type: 'json_schema', json_schema: { name: 'note', strict: true, schema: SCHEMA } },
       messages: [
         { role: 'system', content: systemPrompt(req.today) },
