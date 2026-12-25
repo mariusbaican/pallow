@@ -1,6 +1,6 @@
 /** Turns the sorting service's answer into the checklist, deciding locally who each line is about. */
 import type { SortedChange } from './contract';
-import { parseBirthday, type Birthday, type Day } from './dates';
+import { comingDay, parseBirthday, type Birthday, type Day } from './dates';
 import type { Field } from './fields';
 import { firstName, plain, surelyNamed, whoIsMeant, type Named } from './names';
 
@@ -43,7 +43,7 @@ export const toGroups = <T extends Named>(changes: SortedChange[], note: string,
     const group = groups.get(key) ?? { key, name: title(c.name), personId, options, isNew: !personId && !options.length, items: [] };
     const birthday = c.kind === 'fact' && c.field === 'birthday' ? parseBirthday(c.value) : null;
     group.items.push({
-      key: `${i}`, kind: c.kind, value: c.value, date: c.date, birthday, on: true,
+      key: `${i}`, kind: c.kind, value: c.value.replace(/^\p{Ll}/u, (l) => l.toUpperCase()), date: c.date && comingDay(c.date), birthday, on: true,
       // A birthday we can't read as a date is still worth keeping as a plain note.
       field: c.field === 'birthday' && !birthday ? 'other' : c.field,
     });

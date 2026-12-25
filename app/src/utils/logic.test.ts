@@ -1,5 +1,5 @@
 import { readRequest, readResponse } from './contract';
-import { friendlyDay, isDay, nextBirthday, parseBirthday, turningAge } from './dates';
+import { comingDay, friendlyDay, isDay, nextBirthday, parseBirthday, turningAge } from './dates';
 import { clearlyNamed, listNames, possiblePeople, sameName, whoIsMeant } from './names';
 import { planNotifications, type PlanSource } from './plan-notifications';
 import { toGroups } from './resolve';
@@ -21,6 +21,13 @@ describe('dates', () => {
     expect(nextBirthday({ month: 1, day: 9 }, '2026-12-25')).toBe('2027-01-09');
     expect(nextBirthday({ month: 2, day: 29 }, '2027-01-01')).toBe('2027-02-28');
     expect(turningAge({ month: 5, day: 19, year: 1994 }, '2027-05-19')).toBe(33);
+  });
+  it('never reminds in the past', () => {
+    expect(comingDay('2026-01-25', '2026-12-25')).toBe('2027-01-25');
+    expect(comingDay('2025-12-29', '2026-12-25')).toBe('2026-12-29');
+    expect(comingDay('2026-12-24', '2026-12-25')).toBe('2026-12-25');
+    expect(comingDay('2027-02-02', '2026-12-25')).toBe('2027-02-02');
+    expect(comingDay('2024-02-29', '2026-12-25')).toBe('2027-02-28');
   });
   it('speaks plainly', () => {
     expect(friendlyDay('2026-12-26', '2026-12-25')).toBe('Tomorrow');

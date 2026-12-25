@@ -152,7 +152,7 @@ details p { padding: 0 44px 24px 0; max-width: 38em; }
 }
 @media (max-width: 560px) {
   .top nav a:not(:first-child) { display: none; }
-  .tag { font-size: .95rem; padding: 8px 12px; }
+  .tag { font-size: min(.95rem, 4.4vw); padding: 8px 12px; }
   .shelf .cushion { --w: 96px; }
 }
 

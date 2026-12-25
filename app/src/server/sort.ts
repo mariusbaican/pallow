@@ -37,7 +37,7 @@ Rules
 - If a pronoun or description clearly refers to someone named in the note, use that name. If you can't tell who something is about, leave it out.
 - Someone mentioned only through a friend ("Ioana's new boyfriend Radu, a nurse") belongs to that friend: Ioana, partner, "Radu, a nurse". Do not list them separately.
 - kind "fact": something lasting. Fields: birthday, job, home (where they live), partner, family, pet, hobby, food, gift (something they'd like), met (how or where you met), health (only if stated), other. "date" is null.
-- kind "reminder": something dated in the future worth asking about or doing. "date" is YYYY-MM-DD, worked out from today. "value" starts with a verb and says what to do, without the day: "Ask how the exam went", never "Exam on Tuesday". For an event, use the day it happens. Field is "other".
+- kind "reminder": something dated in the future worth asking about or doing. "date" is YYYY-MM-DD, the next such day after today, never in the past (in December, "25 January" is next year). "value" starts with a verb and says what to do, without the day: "Ask how the exam went", never "Exam on Tuesday". For an event, use the day it happens. Field is "other".
 - If the note corrects itself, keep only the final version.
 - Each value must make sense on its own and be short, under 12 words: "Can't stand coriander", not "coriander"; "Pixel, a beagle", not "Pixel". Don't repeat the friend's name in it.
 - birthday values are DD Month, with the year if the note gives it, in English: "19 May 1994".

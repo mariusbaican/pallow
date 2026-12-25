@@ -108,3 +108,15 @@ export const parseBirthday = (text: string): Birthday | null => {
   const year = s.match(/\b(19\d{2}|20\d{2})\b/);
   return month && day ? ok(month, +day[1], year ? +year[1] : null) : null;
 };
+
+/**
+ * A reminder can't be for a day that's gone. Asked in December about "25 January", a sorting
+ * service may answer with the January just past, so that becomes the next one. Only days ago
+ * means it's due now.
+ */
+export const comingDay = (day: Day, now: Day = today()): Day => {
+  if (day >= now) return day;
+  if (daysBetween(day, now) <= 7) return now;
+  const [, month, date] = day.split('-').map(Number);
+  return nextBirthday({ month, day: date }, now);
+};
