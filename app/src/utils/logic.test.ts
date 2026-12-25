@@ -1,0 +1,117 @@
+import { readRequest, readResponse } from './contract';
+import { friendlyDay, isDay, nextBirthday, parseBirthday, turningAge } from './dates';
+import { listNames, possiblePeople, sameName, whoIsMeant } from './names';
+import { planNotifications, type PlanSource } from './plan-notifications';
+import { toGroups } from './resolve';
+
+const P = (id: number, name: string, nickname?: string) => ({ id, name, nickname });
+const ana = P(1, 'Ana Pop'), mihai = P(2, 'Mihai'), ioana = P(3, 'Ioana'), ana2 = P(4, 'Ana Marin'), dan = P(5, 'Dan'), stefan = P(6, 'Ștefan', 'Fane');
+
+describe('dates', () => {
+  it('reads birthdays people actually write', () => {
+    expect(parseBirthday('19 May')).toEqual({ month: 5, day: 19, year: null });
+    expect(parseBirthday('May 19th, 1994')).toEqual({ month: 5, day: 19, year: 1994 });
+    expect(parseBirthday('19.05.1994')).toEqual({ month: 5, day: 19, year: 1994 });
+    expect(parseBirthday('1994-05-19')).toEqual({ month: 5, day: 19, year: 1994 });
+    expect(parseBirthday('31 February')).toBeNull();
+    expect(parseBirthday('sometime in spring')).toBeNull();
+  });
+  it('finds the next birthday, including today and leap days', () => {
+    expect(nextBirthday({ month: 12, day: 25 }, '2026-12-25')).toBe('2026-12-25');
+    expect(nextBirthday({ month: 1, day: 9 }, '2026-12-25')).toBe('2027-01-09');
+    expect(nextBirthday({ month: 2, day: 29 }, '2027-01-01')).toBe('2027-02-28');
+    expect(turningAge({ month: 5, day: 19, year: 1994 }, '2027-05-19')).toBe(33);
+  });
+  it('speaks plainly', () => {
+    expect(friendlyDay('2026-12-26', '2026-12-25')).toBe('Tomorrow');
+    expect(friendlyDay('2026-12-29', '2026-12-25')).toBe('Tuesday');
+    expect(friendlyDay('2027-01-09', '2026-12-25')).toBe('9 January 2027');
+    expect(isDay('2026-02-30')).toBe(false);
+  });
+});
+
+describe('names', () => {
+  it('understands endings', () => {
+    expect(sameName('anei', 'ana')).toBe(true);
+    expect(sameName('mihaiului', 'mihai')).toBe(true);
+    expect(sameName('andrei', 'andreea')).toBe(false);
+    expect(sameName('ion', 'ioana')).toBe(false);
+  });
+  it('offers everyone a note might mean', () => {
+    expect(possiblePeople('Dinner with Ana’s sister and Stefan', [ana, mihai, ana2, stefan]).map((p) => p.id)).toEqual([1, 4, 6]);
+    expect(possiblePeople('Fane called', [stefan])).toHaveLength(1);
+    expect(possiblePeople('Lunch with Mihay', [mihai])).toHaveLength(1);
+  });
+  it('asks when two friends fit, unless a surname settles it', () => {
+    expect(whoIsMeant('Ana', 'Ana moved', [ana, ana2])).toHaveLength(2);
+    expect(whoIsMeant('Ana', 'Ana Pop came. Ana moved', [ana, ana2])).toEqual([ana]);
+    expect(whoIsMeant('Ana Marin', 'Ana Marin moved', [ana, ana2])).toEqual([ana2]);
+    expect(whoIsMeant('Dana', 'Dana called', [dan, P(9, 'Dana')])).toEqual([P(9, 'Dana')]);
+  });
+  it('joins names', () => expect(listNames(['Ana', 'Mihai', 'Tom'])).toBe('Ana, Mihai and Tom'));
+});
+
+describe('checklist', () => {
+  const fact = (name: string, person_id: string | null, value = 'x') => ({ person_id, name, kind: 'fact' as const, field: 'job' as const, value, date: null });
+  const idOf = (l: string) => Number(l.slice(1));
+  it('never trusts the service over two matching friends', () => {
+    const [g] = toGroups([fact('Ana', 'p1')], 'Ana moved', [ana, ana2], idOf);
+    expect(g).toMatchObject({ personId: null, options: [1, 4], isNew: false });
+  });
+  it('takes the page the note was started from into account', () => {
+    expect(toGroups([fact('Ana', 'p4')], 'Ana moved', [ana, ana2], idOf, 4)[0].personId).toBe(4);
+    expect(toGroups([fact('she', 'p2')], 'She moved', [ana, mihai], idOf, 2)[0].personId).toBe(2);
+    expect(toGroups([fact('she', 'p2')], 'She moved', [ana, mihai], idOf)[0].personId).toBeNull();
+  });
+  it('ignores an id that contradicts the name', () => {
+    const [g] = toGroups([fact('Mihai', 'p1')], 'Mihai moved', [ana, mihai], idOf);
+    expect(g.personId).toBe(2);
+  });
+  it('treats unknown names as new friends and groups lines', () => {
+    const g = toGroups([fact('radu', null, 'a'), fact('Radu', null, 'b')], 'met Radu', [ana], idOf);
+    expect(g).toHaveLength(1);
+    expect(g[0]).toMatchObject({ name: 'Radu', isNew: true });
+    expect(g[0].items).toHaveLength(2);
+  });
+});
+
+describe('contract', () => {
+  it('drops anything malformed', () => {
+    const r = readResponse({ changes: [
+      { person_id: 'p9', name: 'Ana', kind: 'fact', field: 'shoe size', value: ' 38 ', date: null },
+      { person_id: null, name: '', kind: 'fact', field: 'job', value: 'x' },
+      { person_id: null, name: 'Ana', kind: 'reminder', field: 'other', value: 'Ask', date: 'Tuesday' },
+      { person_id: null, name: 'Ana', kind: 'fact', field: 'job', value: 'Vet' },
+      { person_id: null, name: 'ana', kind: 'fact', field: 'job', value: 'vet' },
+    ] }, [{ id: 'p1' }]);
+    expect(r!.changes).toEqual([
+      { person_id: null, name: 'Ana', kind: 'fact', field: 'other', value: '38', date: null },
+      { person_id: null, name: 'Ana', kind: 'fact', field: 'job', value: 'Vet', date: null },
+    ]);
+    expect(readResponse({ nope: 1 }, [])).toBeNull();
+    expect(readRequest({ note: ' ', today: '2026-12-25', people: [] })).toBeNull();
+  });
+});
+
+describe('notifications', () => {
+  const r = (id: number, due: string) => ({ id, due, title: `T${id}`, person: { id, name: `N${id}` } });
+  const src = (days: string[], birthdays: PlanSource['birthdays'] = []): PlanSource => ({ reminders: days.map((d, i) => r(i + 1, d)), birthdays });
+  it('keeps to two a week and loses nothing', () => {
+    const plan = planNotifications(src(['2026-12-28', '2026-12-29', '2026-12-31', '2027-01-02']), '2026-12-25', 2);
+    expect(plan).toHaveLength(2);
+    const text = plan.map((p) => `${p.title} ${p.body}`).join(' ');
+    for (const t of ['T1', 'T2', 'T3', 'T4']) expect(text).toContain(t);
+  });
+  it('gives birthdays their own day', () => {
+    const b = { day: '2027-01-01', age: 30, gifts: [], person: { id: 9, name: 'Ioana' } };
+    const plan = planNotifications(src(['2026-12-28', '2026-12-29', '2026-12-30'], [b]), '2026-12-27', 2);
+    expect(plan.map((p) => p.day)).toContain('2027-01-01');
+  });
+  it('sends every one when asked to', () => {
+    expect(planNotifications(src(['2026-12-28', '2026-12-29', '2026-12-31']), '2026-12-25', null)).toHaveLength(3);
+  });
+  it('mentions gift ideas a week ahead', () => {
+    const b = { day: '2027-01-09', age: null, gifts: ['Chalk bag'], person: { id: 9, name: 'Sara' } };
+    expect(planNotifications(src([], [b]), '2026-12-25', 2)[0]).toMatchObject({ day: '2027-01-02', body: 'You noted: Chalk bag.' });
+  });
+});

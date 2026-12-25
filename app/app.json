@@ -1,0 +1,118 @@
+{
+  "expo": {
+    "name": "Pallow",
+    "slug": "pallow",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "pallow",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F5F6FB",
+    "ios": {
+      "bundleIdentifier": "app.pallow",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
+    },
+    "android": {
+      "package": "app.pallow",
+      "versionCode": 1,
+      "allowBackup": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#262A66",
+        "foregroundImage": "./assets/images/icon-foreground.png",
+        "monochromeImage": "./assets/images/icon-mono.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFD65C",
+          "image": "./assets/images/splash.png",
+          "imageWidth": 150
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing",
+      "expo-localization",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Pallow listens only while you hold or tap the microphone, to turn what you say into a note.",
+          "speechRecognitionPermission": "Pallow turns what you say into text for your note."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Pallow reads only the friend you pick, so you don't have to type their name."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Pallow looks for friends' names in your plans, on this phone only."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification.png",
+          "color": "#262A66",
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock Pallow with Face ID."
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "ComingUp",
+              "displayName": "Coming up",
+              "description": "The next birthday or reminder for your people",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ]
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "initialLayout": "./src/widgets/coming-up.tsx"
+              }
+            }
+          ]
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

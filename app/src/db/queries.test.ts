@@ -1,0 +1,131 @@
+/** Runs the real SQL against Node's own SQLite. */
+jest.mock('expo-sqlite', () => ({
+  openDatabaseSync: () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const d = new DatabaseSync(':memory:');
+    const num = (a: any[]) => {
+      // expo-sqlite accepts one array for ?1-style and ? placeholders alike.
+      return a;
+    };
+    return {
+      execSync: (s: string) => d.exec(s),
+      getAllSync: (s: string, a: any[] = []) => d.prepare(s).all(...num(a)),
+      getFirstSync: (s: string, a: any[] = []) => d.prepare(s).get(...num(a)) ?? null,
+      runSync: (s: string, a: any[] = []) => {
+        const r = d.prepare(s).run(...num(a));
+        return { lastInsertRowId: Number(r.lastInsertRowid), changes: Number(r.changes) };
+      },
+      withTransactionSync: (fn: () => void) => {
+        d.exec('BEGIN');
+        try { fn(); d.exec('COMMIT'); } catch (e) { d.exec('ROLLBACK'); throw e; }
+      },
+    };
+  },
+}));
+
+import * as q from './queries';
+import { all } from './client';
+
+const searchRows = () => all<{ n: number }>('SELECT count(*) AS n FROM search')[0].n;
+beforeEach(() => q.deleteEverything());
+
+it('empties the search index along with everything else', () => {
+  const id = q.addPerson({ name: 'Ana' });
+  q.addFact(id, 'job', 'Vet');
+  q.addNote('Saw Ana', [id]);
+  q.addReminder(id, 'Call', '2027-01-01');
+  expect(searchRows()).toBe(4);
+  q.deleteEverything();
+  expect(searchRows()).toBe(0);
+});
+
+it('finds friends by anything saved, ignoring accents and filler words', () => {
+  const mihai = q.addPerson({ name: 'Mihai' });
+  const stefan = q.addPerson({ name: 'Ștefan Pop' });
+  q.addFact(mihai, 'pet', 'Pixel, a beagle');
+  q.addNote('Stefan talked about ferry trips', [stefan]);
+  expect(q.searchPeople('Who has the beagle?').map((h) => h.person.id)).toEqual([mihai]);
+  expect(q.searchPeople('stef')[0]).toMatchObject({ kind: 'name' });
+  expect(q.searchPeople('ferry')[0]).toMatchObject({ kind: 'note' });
+  expect(q.searchPeople('dog')[0]?.person.id).toBe(mihai);
+  expect(q.searchPeople('"; DROP')).toEqual([]);
+});
+
+it('replaces single facts, keeps the old one, and skips repeats', () => {
+  const id = q.addPerson({ name: 'Ana' });
+  q.addFact(id, 'job', 'Waiter');
+  q.addFact(id, 'job', 'Architect');
+  q.addFact(id, 'hobby', 'Climbing');
+  q.addFact(id, 'hobby', 'climbing');
+  expect(q.factsFor(id).map((f) => f.value)).toEqual(['Architect', 'Climbing']);
+  expect(q.pastFactsFor(id).map((f) => f.value)).toEqual(['Waiter']);
+  expect(q.searchPeople('waiter')).toEqual([]);
+});
+
+it('keeps a note for several friends, and undo restores everything', () => {
+  const ana = q.addPerson({ name: 'Ana', birthday: { month: 1, day: 2, year: null } });
+  q.addFact(ana, 'job', 'Waiter');
+  const before = JSON.stringify([q.listPeople().map((p) => [p.name, p.birthday]), q.factsFor(ana).map((f) => f.value), searchRows()]);
+  const receipt = q.keepNote({ body: 'Ana and Radu…', voice: false }, [
+    { personId: ana, newName: null, items: [
+      { kind: 'fact', field: 'job', value: 'Architect', date: null },
+      { kind: 'fact', field: 'birthday', value: '3 March', date: null, birthday: { month: 3, day: 3, year: null } },
+      { kind: 'reminder', field: 'other', value: 'Ask about the exam', date: '2027-01-05' },
+    ] },
+    { personId: null, newName: 'Radu', items: [{ kind: 'fact', field: 'job', value: 'Nurse', date: null }] },
+  ]);
+  expect(receipt.people.map((p) => p.name)).toEqual(['Ana', 'Radu']);
+  expect(q.getPerson(ana)!.birthday).toEqual({ month: 3, day: 3, year: null });
+  expect(q.notesFor(ana)).toHaveLength(1);
+  q.undoKeep(receipt);
+  expect(JSON.stringify([q.listPeople().map((p) => [p.name, p.birthday]), q.factsFor(ana).map((f) => f.value), searchRows()])).toBe(before);
+});
+
+it('sorts a waiting note later without duplicating it', () => {
+  const ana = q.addPerson({ name: 'Ana' });
+  const id = q.addNote('Ana got a cat', [ana], { waiting: true });
+  expect(q.waitingNotes()).toHaveLength(1);
+  const r = q.keepNote({ body: 'Ana got a cat', voice: false, waitingId: id }, [{ personId: ana, newName: null, items: [{ kind: 'fact', field: 'pet', value: 'A cat', date: null }] }]);
+  expect(q.waitingNotes()).toHaveLength(0);
+  expect(q.notesFor(ana)).toHaveLength(1);
+  q.undoKeep(r);
+  expect(q.waitingNotes()).toHaveLength(1);
+  expect(q.factsFor(ana)).toHaveLength(0);
+});
+
+it('deletes a friend with their own notes but keeps shared ones', () => {
+  const a = q.addPerson({ name: 'Ana' });
+  const b = q.addPerson({ name: 'Mihai' });
+  q.addNote('only ana', [a]);
+  q.addNote('both', [a, b]);
+  q.deletePerson(a);
+  expect(q.notesFor(b).map((n) => n.body)).toEqual(['both']);
+  expect(q.searchPeople('only')).toEqual([]);
+  expect(all('SELECT * FROM notes')).toHaveLength(1);
+});
+
+it('lists what is coming up in order', () => {
+  const a = q.addPerson({ name: 'Ana', birthday: { month: 1, day: 9, year: 1994 } });
+  q.addFact(a, 'gift', 'Chalk bag');
+  q.addReminder(a, 'Ask about the exam', '2026-12-29');
+  q.addReminder(a, 'Far away', '2027-11-01');
+  expect(q.comingUp(60, '2026-12-25').map((u) => [u.kind, u.day, u.age, u.gifts])).toEqual([
+    ['reminder', '2026-12-29', undefined, undefined],
+    ['birthday', '2027-01-09', 33, ['Chalk bag']],
+  ]);
+});
+
+it('stays quick with 500 friends and 300 notes on one', () => {
+  const { write } = require('./client');
+  write(() => {
+    for (let i = 0; i < 500; i++) {
+      const id = q.addPerson({ name: `Friend ${i}` });
+      for (let j = 0; j < 6; j++) q.addFact(id, 'hobby', `Hobby ${i}-${j}`);
+    }
+    for (let i = 0; i < 300; i++) q.addNote(`Note ${i} about sailing`, [1 + (all<{ id: number }>('SELECT min(id) AS id FROM people')[0].id - 1)]);
+  });
+  const t = performance.now();
+  expect(q.listPeople()).toHaveLength(500);
+  expect(q.searchPeople('sailing')).toHaveLength(1);
+  expect(performance.now() - t).toBeLessThan(400);
+});

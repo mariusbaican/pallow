@@ -1,0 +1,130 @@
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, BackHandler } from 'react-native';
+
+import { Screen } from '@/components/screen';
+import { addNote, getNote, keepNote, linkNote, setSetting, undoKeep, type KeepGroup, type Receipt } from '@/db/queries';
+import { write } from '@/db/client';
+import { useSetting } from '@/hooks/use-live';
+import { allowNotifications } from '@/services/notify';
+import { hasServer, sortNote } from '@/services/sorter';
+import type { CheckGroup } from '@/utils/resolve';
+
+import { AskFirst } from './ask-first';
+import { Check } from './check';
+import { ChoosePeople } from './choose-people';
+import { Saved } from './saved';
+import { Write } from './write';
+
+type Step =
+  | { at: 'write'; busy: boolean }
+  | { at: 'ask' }
+  | { at: 'check'; groups: CheckGroup[]; mentioned: number[] }
+  | { at: 'people'; mentioned: number[]; why: 'offline' | 'busy' | 'off' }
+  | { at: 'saved'; receipt: Receipt; waiting: boolean };
+
+/**
+ * One note, start to finish: write or speak, check what was found, keep it, done.
+ * Nothing about a friend is saved before the "keep" tap.
+ */
+export const NoteFlow = ({ about, speak, waitingId }: { about: number | null; speak: boolean; waitingId: number | null }) => {
+  const router = useRouter();
+  const ai = useSetting('ai');
+  const [text, setText] = useState(() => (waitingId ? (getNote(waitingId)?.body ?? '') : ''));
+  const [voice, setVoice] = useState(false);
+  const [step, setStep] = useState<Step>({ at: 'write', busy: false });
+  const request = useRef<AbortController | null>(null);
+  const note = text.trim();
+
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  const sort = async () => {
+    request.current?.abort();
+    const mine = new AbortController();
+    request.current = mine;
+    setStep({ at: 'write', busy: true });
+    const result = await sortNote(note, about, mine.signal);
+    if (mine.signal.aborted) return;
+    if (result.ok) setStep({ at: 'check', groups: result.groups, mentioned: result.mentioned });
+    else setStep({ at: 'people', mentioned: result.mentioned, why: result.why });
+  };
+
+  const next = () => (hasServer && ai === null ? setStep({ at: 'ask' }) : void sort());
+
+  const keep = (groups: KeepGroup[], alsoAbout: number[]) => {
+    const receipt = keepNote({ body: note, voice, waitingId }, groups, alsoAbout);
+    setStep({ at: 'saved', receipt, waiting: false });
+    if (groups.some((g) => g.items.some((i) => i.kind === 'reminder' || i.birthday))) void allowNotifications().catch(() => {});
+  };
+
+  const keepForLater = (people: number[], waiting: boolean) => {
+    if (waitingId) {
+      write(() => linkNote(waitingId, people));
+      return leave();
+    }
+    const noteId = addNote(note, people, { voice, waiting });
+    const saved = getNote(noteId)!;
+    setStep({ at: 'saved', waiting, receipt: { noteId, people: saved.people, added: [], birthdays: [], reopened: null } });
+  };
+
+  const back = () => {
+    if (step.at === 'check' || step.at === 'people' || step.at === 'ask') return setStep({ at: 'write', busy: false });
+    if (step.at === 'write' && step.busy) {
+      request.current?.abort();
+      return setStep({ at: 'write', busy: false });
+    }
+    if (step.at === 'write' && note && !waitingId) {
+      return Alert.alert('Leave this note?', 'What you wrote won’t be saved.', [
+        { text: 'Keep writing', style: 'cancel' },
+        { text: 'Leave', style: 'destructive', onPress: leave },
+      ]);
+    }
+    leave();
+  };
+
+  const latestBack = useRef(back);
+  useEffect(() => {
+    latestBack.current = back;
+  });
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      latestBack.current();
+      return true;
+    });
+    return () => {
+      sub.remove();
+      request.current?.abort();
+    };
+  }, []);
+
+  return (
+    <Screen>
+      {step.at === 'write' ? (
+        <Write text={text} onText={setText} onVoice={() => setVoice(true)} about={about} speak={speak} busy={step.busy} onClose={back} onNext={next} />
+      ) : step.at === 'ask' ? (
+        <AskFirst
+          onBack={back}
+          onAnswer={(yes) => {
+            setSetting('ai', yes ? 'yes' : 'no');
+            void sort();
+          }}
+        />
+      ) : step.at === 'check' ? (
+        <Check note={note} groups={step.groups} mentioned={step.mentioned} onBack={back} onKeep={keep} />
+      ) : step.at === 'people' ? (
+        <ChoosePeople why={step.why} mentioned={step.mentioned} onBack={back} onRetry={step.why === 'off' ? undefined : () => void sort()} onKeep={keepForLater} />
+      ) : (
+        <Saved
+          receipt={step.receipt}
+          waiting={step.waiting}
+          onDone={leave}
+          onAnother={() => router.replace('/note')}
+          onUndo={() => {
+            undoKeep(step.receipt);
+            setStep({ at: 'write', busy: false });
+          }}
+        />
+      )}
+    </Screen>
+  );
+};

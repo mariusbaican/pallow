@@ -1,0 +1,35 @@
+import { useState } from 'react';
+
+import { Button } from '@/components/button';
+import { PeoplePicker } from '@/components/people-picker';
+
+const SAY = {
+  offline: ['Who is this about?', 'You’re offline, so the note is kept as it is. You can sort it later.'],
+  busy: ['Who is this about?', 'Sorting isn’t working right now, so the note is kept as it is. You can sort it later.'],
+  off: ['Who is this about?', undefined],
+} as const;
+
+type Props = {
+  why: 'offline' | 'busy' | 'off';
+  mentioned: number[];
+  onBack: () => void;
+  onRetry?: () => void;
+  onKeep: (people: number[], waiting: boolean) => void;
+};
+
+/** When a note can't be sorted, it's still never lost. */
+export const ChoosePeople = ({ why, mentioned, onBack, onRetry, onKeep }: Props) => {
+  const [picked, setPicked] = useState(mentioned);
+  const [title, note] = SAY[why];
+  return (
+    <PeoplePicker
+      title={title}
+      note={note}
+      onBack={onBack}
+      picked={picked}
+      onToggle={(id) => setPicked((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]))}
+      extra={onRetry ? <Button kind="quiet" title="Try sorting again" onPress={onRetry} /> : undefined}
+      done={{ title: 'Keep the note', onPress: () => onKeep(picked, why !== 'off' || !picked.length) }}
+    />
+  );
+};
